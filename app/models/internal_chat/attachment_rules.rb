@@ -9,8 +9,8 @@
 # The infrastructure in front of the application (proxy body size, upload timeout) has to allow the
 # biggest file: see docs/chat-interno.md.
 module InternalChat::AttachmentRules
-  MAX_FILES = 10
-  MAX_FILE_SIZE = 2.gigabytes
+  MAX_FILES = 50
+  MAX_FILE_SIZE = 10.gigabytes
 
   IMAGE_TYPES = %w[image/png image/jpeg image/gif image/webp].freeze
   AUDIO_TYPES = %w[

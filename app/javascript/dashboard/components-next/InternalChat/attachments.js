@@ -1,8 +1,8 @@
 // ALLChat: attachments of the internal chat. The server decides what is accepted; these limits only
 // warn early. Keep them in sync with InternalChat::AttachmentRules (app/models/internal_chat/attachment_rules.rb).
 // Any file type is accepted (installers, archives...): only images and audio are shown, the rest is downloaded.
-export const MAX_FILES = 10;
-export const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024;
+export const MAX_FILES = 50;
+export const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024;
 // A voice recording stops by itself at this length (about 3 MB in Opus).
 export const MAX_RECORDING_SECONDS = 600;
 

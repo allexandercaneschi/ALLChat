@@ -57,7 +57,7 @@ describe('attachments helpers', () => {
     });
 
     it('allows installers of gigabytes', () => {
-      expect(MAX_FILE_SIZE).toBeGreaterThanOrEqual(2 * 1024 * 1024 * 1024);
+      expect(MAX_FILE_SIZE).toBeGreaterThanOrEqual(10 * 1024 * 1024 * 1024);
     });
 
     it('counts the files already waiting against the limit', () => {

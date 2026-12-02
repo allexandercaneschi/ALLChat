@@ -158,8 +158,8 @@ Na coluna do chat interno dá para enviar arquivos e mensagens de voz.
 
 | Regra | Valor | Onde |
 |---|---|---|
-| Arquivos por mensagem | 10 | `InternalChat::AttachmentRules::MAX_FILES` / `attachments.js` |
-| Tamanho por arquivo | 2 GB | `AttachmentRules::MAX_FILE_SIZE` / `attachments.js` |
+| Arquivos por mensagem | 50 | `InternalChat::AttachmentRules::MAX_FILES` / `attachments.js` |
+| Tamanho por arquivo | 10 GB | `AttachmentRules::MAX_FILE_SIZE` / `attachments.js` |
 | Duração da gravação | 10 min (600 s) | `MAX_RECORDING_SECONDS` (front) |
 | Tipos | qualquer tipo (instaladores, imagens de disco, compactados, documentos, vídeo...) | sem lista; só imagem e áudio têm visualização |
 
@@ -191,16 +191,16 @@ tratado como qualquer arquivo. Erros voltam como 422 (`error`, `message`, `attri
 
 **Pontos de atenção:**
 - **Proxy/nginx (ação na infraestrutura, não feita aqui):** o limite padrão do nginx é 1 MB. Para aceitar arquivos de
-  até 2 GB é preciso ajustar o servidor de produção: `client_max_body_size` acima do maior envio (cada arquivo de 2 GB;
+  até 10 GB é preciso ajustar o servidor de produção: `client_max_body_size` acima do maior envio (cada arquivo de 10 GB;
   uma mensagem com vários pode somar mais), `client_body_timeout`/`proxy_read_timeout`/`proxy_send_timeout` longos
   (upload e download demorados) e `proxy_request_buffering off` (senão o nginx guarda o arquivo inteiro em disco antes
   de repassar). Também precisa de espaço em disco para o `tmp` do Rails durante o envio e para o armazenamento. Se o
   limite do proxy for menor, o servidor responde 413 e o front mostra "arquivos grandes demais". Pode ser necessário
-  reduzir `MAX_FILE_SIZE` se a infraestrutura não aguentar 2 GB.
+  reduzir `MAX_FILE_SIZE` se a infraestrutura não aguentar 10 GB.
 - **Download em fluxo:** o arquivo é enviado em partes (`send_blob_stream`, `ActionController::Live`), sem carregar tudo
   na memória do servidor. Por isso o download fica em controllers próprios (`InternalMessageFilesController` e
   `InternalAuditFilesController`). Cada download ocupa uma thread do Puma durante a transferência.
-- **Navegador:** o arquivo baixado passa pela memória do navegador (blob) antes de salvar; arquivos de vários GB podem
+- **Navegador:** o arquivo baixado passa pela memória do navegador (blob) antes de salvar; arquivos de vários GB (acima de ~2 GB é comum o navegador falhar ao montar o blob) podem
   pesar em computadores com pouca memória. Um download direto sem blob exigiria um link assinado de curta duração.
 - Safari: grava em MP4/AAC e toca WebM só nas versões recentes; áudio gravado no Chrome pode não tocar em Safari antigo.
 - Armazenamento: usa o serviço de ActiveStorage já configurado da instalação (disco ou S3).

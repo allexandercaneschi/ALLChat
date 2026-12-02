@@ -433,7 +433,7 @@ describe('InternalChatThread', () => {
         buildFile(
           'enorme.iso',
           'application/x-iso9660-image',
-          3 * 1024 * 1024 * 1024
+          11 * 1024 * 1024 * 1024
         ),
       ]);
 
