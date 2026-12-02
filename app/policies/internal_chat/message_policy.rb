@@ -3,6 +3,11 @@ class InternalChat::MessagePolicy < ApplicationPolicy
     InternalChat::ChannelPolicy.new(user_context, record.channel).show?
   end
 
+  # Files follow the visibility of the conversation: only who can read the messages downloads them.
+  def download?
+    index?
+  end
+
   # A member sends messages unless the posting policy of the room restricts it.
   def create?
     index? && record.channel.can_post?(account_user)

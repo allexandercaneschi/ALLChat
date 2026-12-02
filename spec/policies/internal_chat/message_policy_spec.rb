@@ -80,4 +80,12 @@ RSpec.describe InternalChat::MessagePolicy, type: :policy do
       end
     end
   end
+
+  permissions :download? do
+    it 'follows who can read the conversation' do
+      expect(message_policy).to permit(context_for(ana), message)
+      expect(message_policy).to permit(context_for(bruno), message)
+      expect(message_policy).not_to permit(context_for(carla), message)
+    end
+  end
 end

@@ -14,6 +14,7 @@ import InternalChatAudit from './InternalChatAudit.vue';
 import InternalChatChannelList from './InternalChatChannelList.vue';
 import InternalChatThread from './InternalChatThread.vue';
 import { callAttention } from './attention';
+import { messagePreview } from './attachments';
 
 // ALLChat: right column with the internal team chat. It takes the place of the contact column:
 // opening one closes the other (they share the `is_*_open` UI settings of the right-hand panels).
@@ -61,7 +62,7 @@ useEmitter(BUS_EVENTS.INTERNAL_CHAT_ATTENTION, message => {
   }
   callAttention({
     title,
-    body: message.content,
+    body: messagePreview(message, t),
     tag: `internal_chat_${message.channel_id}`,
   });
 });

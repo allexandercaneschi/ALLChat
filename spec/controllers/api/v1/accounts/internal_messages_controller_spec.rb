@@ -266,4 +266,162 @@ RSpec.describe 'Internal chat messages API', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
   end
+
+  describe 'files' do
+    def upload(name, type, filename: name)
+      Rack::Test::UploadedFile.new(Rails.root.join('spec/assets', name), type, original_filename: filename)
+    end
+
+    def send_files(files, user: ana, **params)
+      post path, params: { files: files, **params }, headers: user.create_new_auth_token
+    end
+
+    it 'sends a message with only a file, and describes it without a link to the storage' do
+      send_files([upload('avatar.png', 'image/png')])
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body['content']).to eq('')
+      attachment = response.parsed_body['attachments'].first
+      expect(attachment).to include('filename' => 'avatar.png', 'content_type' => 'image/png', 'category' => 'image')
+      expect(response.body).not_to include('rails/active_storage')
+      expect(channel.messages.last.files.count).to eq(1)
+    end
+
+    it 'sends text with several files, urgency and mentions coming as form text' do
+      send_files([upload('sample.pdf', 'application/pdf'), upload('contacts.csv', 'text/csv')],
+                 content: 'segue', urgent: 'true', mentioned_user_ids: [bruno.id])
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body).to include('content' => 'segue', 'urgent' => true, 'mentioned_user_ids' => [bruno.id])
+      expect(response.parsed_body['attachments'].pluck('category')).to eq(%w[file file])
+    end
+
+    it 'sends a voice recording as audio' do
+      send_files([upload('sample.mp4', 'audio/mp4;codecs=mp4a.40.2', filename: 'audio.m4a')])
+
+      expect(response.parsed_body['attachments'].first).to include('content_type' => 'audio/mp4', 'category' => 'audio')
+    end
+
+    it 'rejects a type that is not allowed, with a readable error' do
+      exe = Rack::Test::UploadedFile.new(StringIO.new("MZ\x90\x00\x03\x00\x00\x00".b), 'application/pdf', original_filename: 'fatura.pdf')
+
+      send_files([exe])
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to include('fatura.pdf')
+      expect(channel.messages.count).to eq(0)
+    end
+
+    it 'rejects a file over the size limit' do
+      send_files([upload('large_file.pdf', 'application/pdf')])
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to include('25 MB')
+    end
+
+    it 'rejects too many files' do
+      send_files(Array.new(InternalChat::AttachmentRules::MAX_FILES + 1) { upload('avatar.png', 'image/png') })
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'does not take files in a nudge or a plain text field' do
+      send_files([upload('avatar.png', 'image/png')], kind: 'nudge')
+      expect(response).to have_http_status(:bad_request)
+
+      post path, params: { content: 'oi', files: ['texto'] }, headers: ana.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'does not let someone outside the conversation send files' do
+      send_files([upload('avatar.png', 'image/png')], user: carla)
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(channel.messages.count).to eq(0)
+    end
+
+    it 'does not let an agent send files to a restricted room' do
+      room = InternalChat::Channel.find_or_create_company_room!(account)
+      room.update!(posting_policy: :admins_only)
+
+      post "/api/v1/accounts/#{account.id}/internal_chat/channels/#{room.id}/messages",
+           params: { files: [upload('avatar.png', 'image/png')] }, headers: ana.create_new_auth_token
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'lists the files of the messages when reading the conversation' do
+      send_files([upload('avatar.png', 'image/png')])
+
+      get path, headers: bruno.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['payload'].first['attachments'].first).to include('filename' => 'avatar.png')
+    end
+
+    it 'broadcasts the file description only to the members of the channel' do
+      expect { send_files([upload('avatar.png', 'image/png')]) }
+        .to have_enqueued_job(ActionCableBroadcastJob).with(
+          contain_exactly(ana.pubsub_token, bruno.pubsub_token), 'internal_chat.message.created',
+          hash_including(attachments: [hash_including(filename: 'avatar.png')])
+        )
+    end
+  end
+
+  describe 'GET /messages/:id/files/:file_id' do
+    let(:message) do
+      InternalChat::Messages::CreateService.new(
+        channel: channel, sender: ana,
+        files: [Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png'),
+                Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/sample.pdf'), 'application/pdf')]
+      ).perform
+    end
+    let(:image) { message.files.attachments.find { |item| item.blob.content_type == 'image/png' } }
+    let(:document) { message.files.attachments.find { |item| item.blob.content_type == 'application/pdf' } }
+
+    def download(file, user)
+      get "#{path}/#{message.id}/files/#{file.id}", headers: user.create_new_auth_token
+    end
+
+    it 'sends the file to the people in the conversation, inline for images' do
+      download(image, bruno)
+
+      expect(response).to have_http_status(:success)
+      expect(response.media_type).to eq('image/png')
+      expect(response.headers['Content-Disposition']).to start_with('inline')
+      expect(response.headers['Cache-Control']).to include('no-store')
+      expect(response.body.b).to eq(Rails.root.join('spec/assets/avatar.png').binread)
+    end
+
+    it 'sends other files as a download' do
+      download(document, ana)
+
+      expect(response.headers['Content-Disposition']).to start_with('attachment')
+      expect(response.headers['Content-Disposition']).to include('sample.pdf')
+    end
+
+    it 'does not send the file to anyone else, not even an administrator' do
+      [carla, administrator].each do |outsider|
+        download(image, outsider)
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    it 'requires a login' do
+      get "#{path}/#{message.id}/files/#{image.id}"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'does not find a file of another message' do
+      other = InternalChat::Messages::CreateService.new(
+        channel: channel, sender: bruno, files: [Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png')]
+      ).perform
+
+      get "#{path}/#{message.id}/files/#{other.files.attachments.first.id}", headers: ana.create_new_auth_token
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body['error']).to be_present
+    end
+  end
 end

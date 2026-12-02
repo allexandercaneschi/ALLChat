@@ -355,10 +355,16 @@ en:
       help_request_team: '%{name} asked the team for help'
       nudge: '%{name} is calling your attention'
       mention: '%{name} mentioned you'
+      attachment: 'Attachment'
+      audio: 'Audio message'
     errors:
       nudge_too_soon: 'You can get their attention again in %{seconds} seconds'
       already_claimed: 'Someone already took this help request'
       not_a_help_request: 'This message is not a help request'
+      too_many_files: 'You can send up to %{count} files per message'
+      file_too_large: '"%{filename}" is larger than %{max} MB'
+      file_type_not_allowed: '"%{filename}" is not an allowed file type'
+      file_not_found: 'File not found'
   conversations:
     requests:
       already_pending: 'There is already a pending request for this conversation'

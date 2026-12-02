@@ -4,11 +4,13 @@ class InternalChat::Messages::CreateService
   MESSAGE_CREATED_EVENT = 'internal_chat.message.created'.freeze
   MESSAGE_UPDATED_EVENT = 'internal_chat.message.updated'.freeze
 
-  # extra: kind (:text by default), recipient, conversation, urgent and mentioned_user_ids.
+  # extra: kind (:text by default), recipient, conversation, urgent, mentioned_user_ids and files
+  # (uploaded files, see InternalChat::Messages::AttachableBuilder).
   def initialize(channel:, sender:, content: '', **extra)
     @channel = channel
     @sender = sender
     @mentioned_user_ids = Array(extra.delete(:mentioned_user_ids))
+    @files = Array(extra.delete(:files))
     @attributes = { account_id: channel.account_id, sender: sender, content: content, **extra }
   end
 
@@ -34,10 +36,14 @@ class InternalChat::Messages::CreateService
       # Pointers start at the current end of the conversation, so only this message counts as unread for the others.
       channel.ensure_participants!
       ensure_nudge_allowed! if @attributes[:kind].to_s == 'nudge'
-      message = channel.messages.create!(@attributes.merge(mentioned_user_ids: mentioned_member_ids))
+      message = channel.messages.create!(@attributes.merge(mentioned_user_ids: mentioned_member_ids, files: attachables))
       channel.participants.find_by!(user: sender).mark_read!(message.id)
       message
     end
+  end
+
+  def attachables
+    InternalChat::Messages::AttachableBuilder.new(@files).perform
   end
 
   def mentioned_member_ids

@@ -8,6 +8,7 @@ import { useInternalChatStore } from 'dashboard/stores/internalChat';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { getChannelTitle, filterAgentsForChat } from './helpers';
+import { messagePreview } from './attachments';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_SEARCH_LENGTH = 2;
@@ -31,7 +32,7 @@ const preview = channel => {
   const message = channel.last_message;
   if (!message) return t('INTERNAL_CHAT.NO_MESSAGE_YET');
   const own = message.sender?.id === currentUser.value.id;
-  return `${own ? `${t('INTERNAL_CHAT.YOU')}: ` : ''}${message.content}`;
+  return `${own ? `${t('INTERNAL_CHAT.YOU')}: ` : ''}${messagePreview(message, t)}`;
 };
 
 const open = async openAction => {
@@ -120,7 +121,7 @@ const startDirect = agent => open(() => store.openDirect(agent.id));
             <span class="truncate">{{ message.sender?.name }}</span>
           </span>
           <span class="text-sm text-n-slate-12 line-clamp-2">
-            {{ message.content }}
+            {{ messagePreview(message, t) }}
           </span>
         </button>
       </li>

@@ -111,4 +111,73 @@ describe('InternalChatMessageBubble', () => {
       createBubble({ message: buildMessage({ urgent: true }) }).text()
     ).toContain('INTERNAL_CHAT.URGENT.BADGE');
   });
+
+  describe('attachments', () => {
+    const attachments = [
+      {
+        id: 1,
+        filename: 'foto.png',
+        content_type: 'image/png',
+        byte_size: 100,
+        category: 'image',
+      },
+      {
+        id: 2,
+        filename: 'relatorio.pdf',
+        content_type: 'application/pdf',
+        byte_size: 200,
+        category: 'file',
+      },
+    ];
+
+    const createWithFiles = (props = {}) =>
+      mount(InternalChatMessageBubble, {
+        props: {
+          message: buildMessage({ attachments }),
+          ...props,
+        },
+        global: {
+          stubs: {
+            InternalChatAttachment: {
+              props: ['attachment', 'audit'],
+              template:
+                '<div data-testid="attachment" :data-audit="audit">{{ attachment.filename }}</div>',
+            },
+          },
+        },
+      });
+
+    it('shows each file of the message, with the text', () => {
+      const wrapper = createWithFiles();
+
+      const shown = wrapper.findAll('[data-testid="attachment"]');
+      expect(shown.map(item => item.text())).toEqual([
+        'foto.png',
+        'relatorio.pdf',
+      ]);
+      expect(wrapper.text()).toContain('Preciso de ajuda com o servidor');
+    });
+
+    it('shows a message that has only files', () => {
+      const wrapper = createWithFiles({
+        message: buildMessage({ content: '', attachments }),
+      });
+
+      expect(wrapper.findAll('[data-testid="attachment"]')).toHaveLength(2);
+    });
+
+    it('does not show a files area for a plain message', () => {
+      expect(createBubble().find('[data-testid="attachment"]').exists()).toBe(
+        false
+      );
+    });
+
+    it('passes the audit mode on to the files', () => {
+      const wrapper = createWithFiles({ audit: true });
+
+      expect(
+        wrapper.find('[data-testid="attachment"]').attributes('data-audit')
+      ).toBe('true');
+    });
+  });
 });

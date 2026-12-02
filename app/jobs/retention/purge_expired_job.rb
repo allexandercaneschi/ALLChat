@@ -2,7 +2,7 @@
 # (account setting `retention_cleanup_enabled`, off by default). Deleting is irreversible, so run
 # `rails retention:report` first to see what would be removed.
 #
-# - internal chat messages older than `internal_chat_retention_days` (365 by default);
+# - internal chat messages older than `internal_chat_retention_days` (365 by default), with their files;
 # - resolved customer conversations with no activity for `conversation_retention_days` (365 by default).
 class Retention::PurgeExpiredJob < ApplicationJob
   queue_as :low
@@ -32,7 +32,19 @@ class Retention::PurgeExpiredJob < ApplicationJob
   private
 
   def purge_internal_messages(account)
-    InternalChat::Message.past_retention(account).in_batches(of: BATCH_SIZE).delete_all
+    InternalChat::Message.past_retention(account).in_batches(of: BATCH_SIZE) do |batch|
+      purge_files(batch)
+      batch.delete_all
+    end
+  end
+
+  # `delete_all` skips the callbacks that remove files from storage, so the files of the batch are
+  # detached here and their blobs are purged (the stored file is deleted) by Active Storage's job.
+  def purge_files(messages)
+    attachments = ActiveStorage::Attachment.where(record_type: InternalChat::Message.name, record_id: messages.select(:id))
+    blobs = attachments.includes(:blob).filter_map(&:blob)
+    attachments.delete_all
+    blobs.each(&:purge_later)
   end
 
   def purge_conversations(account)

@@ -47,6 +47,29 @@
       "FROM_OTHER": "{name} called your attention",
       "FROM_ME": "You called their attention"
     },
+    "ATTACHMENTS": {
+      "ATTACH": "Attach files",
+      "RECORD": "Record a voice message",
+      "REMOVE": "Remove",
+      "DOWNLOAD": "Download",
+      "VIEW": "View",
+      "DROP_HERE": "Drop the files here to attach them",
+      "UPLOADING": "Sending… {percent}%",
+      "RECORDING": "Recording (up to {max})",
+      "STOP_RECORDING": "Done",
+      "CANCEL_RECORDING": "Discard recording",
+      "AUDIO_PREVIEW": "Voice message",
+      "FILE_PREVIEW": "{count} file(s)",
+      "ERRORS": {
+        "TOO_MANY": "You can attach up to {count} files per message. \"{name}\" was not added.",
+        "TOO_LARGE": "\"{name}\" is larger than {max} MB.",
+        "TYPE": "The type of \"{name}\" is not allowed.",
+        "REQUEST_TOO_LARGE": "The files are too large to send. Send fewer or smaller files.",
+        "MIC_DENIED": "Allow the microphone in the browser to record a voice message.",
+        "MIC_UNAVAILABLE": "Could not use the microphone.",
+        "LOAD": "Could not load the file."
+      }
+    },
     "MENTION": {
       "BUTTON": "Mention a colleague",
       "NOTIFIES": "Mentioning notifies the person even outside business hours"

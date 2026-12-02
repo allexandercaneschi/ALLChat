@@ -133,4 +133,25 @@ RSpec.describe InternalChat::PushNotificationService do
       expect(WebPush).not_to have_received(:payload_send)
     end
   end
+
+  describe 'message with files and no text' do
+    def push_body_for(type, name)
+      pushed = channel.messages.new(account: account, sender: ana, content: '')
+      pushed.files.attach(io: Rails.root.join('spec/assets', name).open, filename: name, content_type: type, identify: false)
+      pushed.save!
+      deliver(pushed)
+    end
+
+    it 'says it is an attachment' do
+      push_body_for('image/png', 'avatar.png')
+
+      expect(fcm_double).to have_received(:send_v1) { |options| expect(options[:notification][:body]).to eq('Attachment') }
+    end
+
+    it 'says it is an audio message' do
+      push_body_for('audio/mpeg', 'sample.mp3')
+
+      expect(fcm_double).to have_received(:send_v1) { |options| expect(options[:notification][:body]).to eq('Audio message') }
+    end
+  end
 end

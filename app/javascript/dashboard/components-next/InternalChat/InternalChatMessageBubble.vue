@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { MESSAGE_KINDS } from 'dashboard/stores/internalChat';
+import InternalChatAttachment from './InternalChatAttachment.vue';
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -11,6 +12,8 @@ const props = defineProps({
   currentUserId: { type: Number, default: 0 },
   // Audit mode only reads.
   readOnly: { type: Boolean, default: false },
+  // The message is read by an auditor: its files are opened on request and each open is logged.
+  audit: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['claim', 'resolve']);
@@ -104,6 +107,19 @@ const time = computed(() =>
         <span class="i-lucide-siren size-3.5" />
         {{ $t('INTERNAL_CHAT.URGENT.BADGE') }}
       </span>
+      <div
+        v-if="message.attachments?.length"
+        class="flex flex-col gap-2"
+        :class="{ 'mb-1.5': message.content }"
+      >
+        <InternalChatAttachment
+          v-for="attachment in message.attachments"
+          :key="attachment.id"
+          :message="message"
+          :attachment="attachment"
+          :audit="audit"
+        />
+      </div>
       {{ message.content }}
       <div v-if="isHelpRequest" class="flex flex-col gap-2 mt-2">
         <span class="text-xs text-n-slate-11">{{ helpStatus }}</span>

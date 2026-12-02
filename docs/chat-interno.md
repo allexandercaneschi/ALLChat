@@ -100,9 +100,11 @@ agora) e consultar `inbox.out_of_office?`. A decisão fica em `InternalChat::Pus
 - **Visibilidade** (`app/policies/internal_chat/`): conversa direta só para os dois participantes; sala de time só
   para membros do time. A leitura de conversas de outros só existe pela auditoria (abaixo).
 - **API** (`/api/v1/accounts/:id/internal_chat/...`): `channels` (GET/POST), `channels/:id/read`,
-  `channels/:id/messages` (GET/POST, com `urgent`, `mentioned_user_ids` e `kind: nudge`),
+  `channels/:id/messages` (GET/POST, com `urgent`, `mentioned_user_ids`, `kind: nudge` e `files[]`),
+  `channels/:id/messages/:id/files/:file_id` (GET, baixa um anexo),
   `channels/:id/messages/:id/claim` e `/resolve`, `help_requests` (POST, `recipient_id` **ou** `team_id`),
-  `search` (`q`, `channel_id` opcional) e `audit` (GET lista, GET `audit/:id`).
+  `search` (`q`, `channel_id` opcional) e `audit` (GET lista, GET `audit/:id`,
+  GET `audit/:id/messages/:message_id/files/:file_id`).
 - **Tempo real**: eventos `internal_chat.message.created` e `internal_chat.message.updated`, enviados só aos
   `pubsub_token`s dos membros do canal.
 - **Push**: `InternalChat::PushNotificationService` herda de `Notification::PushNotificationService`. A preferência
@@ -130,13 +132,80 @@ agora) e consultar `inbox.out_of_office?`. A decisão fica em `InternalChat::Pus
   A limpeza (`Retention::PurgeExpiredJob`, diária às 03:00 UTC) **só roda nas contas em que
   `retention_cleanup_enabled` está ligado (desligado por padrão)** e só remove conversas de clientes **resolvidas**.
   `bundle exec rails retention:report` mostra, por conta, o que seria removido, sem apagar nada.
+- **Anexos e áudio** (`InternalChat::Message#files`, ActiveStorage): arquivos e mensagens de voz nas conversas diretas
+  e nas salas (time e empresa). Detalhes na seção [Anexos e áudio](#anexos-e-áudio) abaixo.
 - **Front**: coluna lateral direita (`components-next/InternalChat/`) que alterna com contato e copilot, atalho
   `Alt+I`, lançador flutuante quando não há conversa aberta, alertas in-app, store Pinia (`stores/internalChat.js`).
 
+## Anexos e áudio
+
+Na coluna do chat interno dá para enviar arquivos e mensagens de voz.
+
+**Como usar (tela):**
+- **Clipe**: abre o seletor de arquivos. **Colar** (Ctrl+V) uma imagem da área de transferência também anexa.
+- **Arrastar e soltar**: arraste arquivos sobre a área da conversa; aparece uma indicação "Solte os arquivos aqui" e,
+  ao soltar, eles entram na mensagem. Em sala onde o agente não pode enviar, o arrasto é ignorado (e o navegador não
+  abre o arquivo).
+- **Microfone**: grava a mensagem de voz (com contador de tempo; parar ou cancelar). A gravação vira um anexo de
+  áudio que pode ser ouvido antes de enviar. O botão some se o navegador não grava (`MediaRecorder`) ou sem HTTPS.
+- Antes de enviar, a lista de pendentes mostra cada arquivo (com player para áudio) e permite remover; durante o
+  envio há uma barra de progresso. Se o envio falha, o texto e os arquivos continuam no campo para tentar de novo.
+- Na conversa: imagens aparecem em miniatura (clique abre em nova aba), áudio com player e demais arquivos como cartão
+  com nome, tamanho e botão de baixar. Os arquivos são carregados só quando a mensagem aparece na tela.
+- A mensagem pode ter só arquivos, sem texto. Pedido de ajuda e "chamar atenção" não levam arquivos.
+
+**Limites** (a validação do servidor é a que vale; o front repete as regras para avisar antes):
+
+| Regra | Valor | Onde |
+|---|---|---|
+| Arquivos por mensagem | 5 | `InternalChat::AttachmentRules::MAX_FILES` / `attachments.js` |
+| Tamanho por arquivo | 25 MB | `AttachmentRules::MAX_FILE_SIZE` / `attachments.js` |
+| Duração da gravação | 10 min (600 s) | `MAX_RECORDING_SECONDS` (front) |
+| Tipos | imagens (png, jpeg, gif, webp), áudio (webm, ogg/opus, mp4/m4a, aac, mp3, wav), vídeo (mp4, webm, mov), PDF, texto, CSV, JSON, RTF, Office/OpenDocument, ZIP, 7z, RAR, TAR | `AttachmentRules::ALLOWED_TYPES` / `attachments.js` |
+
+Não são aceitos executáveis, scripts, HTML e SVG. O tipo é **detectado pelo servidor** (Marcel, pelo conteúdo e nome
+do arquivo), não pelo que o navegador declara; o tipo declarado só desempata contêineres ambíguos (por exemplo, uma
+gravação de voz WebM que seria lida como vídeo). Erros voltam como 422 (`error`, `message`, `attributes`).
+
+**Backend:**
+- `has_many_attached :files` em `InternalChat::Message`, com validações de quantidade, tamanho e tipo
+  (`app/models/internal_chat/attachment_rules.rb`; montagem dos anexos em
+  `app/services/internal_chat/messages/attachable_builder.rb`). O conteúdo da mensagem só é obrigatório quando não há
+  arquivos (e o limite de tamanho do texto continua).
+- **Permissões iguais às da conversa**: o download usa `InternalChat::MessagePolicy#download?` (= quem pode listar
+  as mensagens): conversa direta só os dois, sala de time só membros, sala da empresa só a conta. Não há URL pública
+  assinada: o arquivo é entregue pela API autenticada (`send_data`), com `Cache-Control: private, no-store`; só imagem e
+  áudio abrem inline, o resto baixa como anexo.
+- **Auditoria**: administradores e supervisores (por time) baixam anexos pelo endpoint de auditoria e **cada
+  download é gravado** em `internal_chat_audit_logs` com a ação `read_file`. No modo auditoria os arquivos nunca são
+  carregados sozinhos: só quando o auditor pede, e sem cache no navegador, para cada abertura gerar um registro.
+- **Retenção**: a limpeza diária (`Retention::PurgeExpiredJob`) agora remove também os arquivos das mensagens
+  apagadas (`blob.purge_later`), então o espaço volta junto com a mensagem. Continua só nas contas com
+  `retention_cleanup_enabled` ligado.
+- **Push**: sem texto, a notificação mostra "Anexo" ou "Mensagem de áudio" (en/pt_BR).
+- **Tempo real e lista**: o evento da mensagem leva `attachments` (id, nome, tipo, tamanho e categoria, sem URL). A
+  prévia na lista de conversas, na busca e no alerta usa o mesmo texto ("Anexo", "Mensagem de áudio" ou o nome).
+
+**Pontos de atenção:**
+- Nginx/proxy: o limite de corpo da requisição (`client_max_body_size`) precisa ser maior que 5 × 25 MB para aceitar
+  o envio máximo; se for menor, o servidor responde 413 e o front mostra "arquivos grandes demais". Não foi
+  verificado em produção.
+- Safari: grava em MP4/AAC e toca WebM só nas versões recentes; áudio gravado no Chrome pode não tocar em Safari antigo.
+- Armazenamento: usa o serviço de ActiveStorage já configurado da instalação (disco ou S3).
+
+**Testado:** rspec (modelo, política, serviços, controllers, job de retenção) e vitest (store, componentes, gravação,
+arrastar e soltar) escritos para o fluxo. Os testes de front e o eslint foram executados; os de backend rodam na CI do
+GitHub. **Não foi testado em navegador real nem em aparelho** (gravação com microfone, arrastar de verdade e
+reprodução em Safari/Firefox precisam de verificação manual).
+
 ## O que falta
 
-- Anexos e arquivos, supervisor/transmissões e o app móvel (fora do escopo). O app móvel precisa do canal de
-  notificação `urgent` e de tratar o campo `urgent` do payload FCM.
+- Supervisor/transmissões e o app móvel (fora do escopo). O app móvel precisa do canal de notificação `urgent` e de
+  tratar o campo `urgent` do payload FCM. **Anexos e áudio no app móvel** (Android) ficaram para uma etapa à parte:
+  falta selecionar/enviar arquivos (multipart `files[]`), gravar voz, e mostrar imagem, player e download usando
+  `GET channels/:id/messages/:id/files/:file_id`; o payload de push traz "Anexo"/"Mensagem de áudio" no corpo.
+- Miniaturas e pré-visualização de PDF/vídeo (hoje só imagem e áudio têm visualização; o resto baixa).
+- Varredura de vírus nos anexos (não existe no projeto).
 - Aviso de privacidade aos agentes de que as conversas podem ser auditadas (recomendado; hoje a tela de auditoria
   só avisa quem audita).
 - Tela para consultar o log de auditoria (a tabela e a gravação existem).
