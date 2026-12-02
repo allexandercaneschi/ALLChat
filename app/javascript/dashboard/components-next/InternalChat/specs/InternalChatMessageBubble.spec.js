@@ -20,6 +20,43 @@ describe('InternalChatMessageBubble', () => {
     expect(createBubble().text()).toContain('Preciso de ajuda com o servidor');
   });
 
+  it('shows web addresses as links that open in another tab', () => {
+    const content =
+      'baixe em https://www.serpro.gov.br/assinador.exe/view\nou em www.exemplo.com.br';
+    const bubble = createBubble({ message: buildMessage({ content }) });
+
+    const links = bubble.findAll('a');
+    expect(links.map(link => link.attributes('href'))).toEqual([
+      'https://www.serpro.gov.br/assinador.exe/view',
+      'http://www.exemplo.com.br',
+    ]);
+    expect(links[0].attributes('target')).toBe('_blank');
+    expect(links[0].attributes('rel')).toContain('noopener');
+    // The text is exactly what was written, line breaks included.
+    expect(
+      bubble.find('[data-testid="message-content"]').element.textContent
+    ).toBe(content);
+  });
+
+  it('never interprets the message as HTML', () => {
+    const content = '<img src=x onerror=alert(1)> javascript:alert(1)';
+    const bubble = createBubble({ message: buildMessage({ content }) });
+
+    expect(bubble.find('img').exists()).toBe(false);
+    expect(bubble.find('a').exists()).toBe(false);
+    expect(bubble.text()).toContain(content);
+  });
+
+  it('lets a long address or command break instead of overflowing', () => {
+    const bubble = createBubble({
+      message: buildMessage({ content: 'x'.repeat(500) }),
+    });
+
+    expect(bubble.find('[data-testid="message-content"]').classes()).toContain(
+      '[overflow-wrap:anywhere]'
+    );
+  });
+
   it('shows the sender name only when asked and for others', () => {
     expect(createBubble().text()).not.toContain('Bruno');
     expect(createBubble({ showSender: true }).text()).toContain('Bruno');

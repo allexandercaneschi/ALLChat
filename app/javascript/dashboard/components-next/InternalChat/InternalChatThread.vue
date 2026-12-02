@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n';
 import { useDebounceFn } from '@vueuse/core';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useKbd } from 'dashboard/composables/utils/useKbd';
 import {
   CHANNEL_KINDS,
   useInternalChatStore,
@@ -26,11 +27,14 @@ import { getChannelTitle } from './helpers';
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_SEARCH_LENGTH = 2;
 const CLOCK_TICK_MS = 1000;
+const MIN_COMPOSER_ROWS = 2;
+const MAX_COMPOSER_ROWS = 8;
 
 const { t } = useI18n();
 const store = useInternalChatStore();
 const currentUser = useMapGetter('getCurrentUser');
 const agents = useMapGetter('agents/getAgents');
+const sendShortcut = useKbd(['$mod', '+', 'enter']);
 
 const draft = ref('');
 const isUrgent = ref(false);
@@ -39,6 +43,13 @@ const messagesContainer = ref(null);
 const mentions = ref([]);
 const showMentions = ref(false);
 const now = ref(Date.now());
+// The box grows with the lines being written.
+const composerRows = computed(() =>
+  Math.min(
+    MAX_COMPOSER_ROWS,
+    Math.max(MIN_COMPOSER_ROWS, draft.value.split('\n').length)
+  )
+);
 
 // Files waiting to be sent (chosen, pasted, dropped or recorded) and the progress of the upload.
 const pendingFiles = ref([]);
@@ -265,9 +276,13 @@ const addMention = agent => {
 const loadOlder = () =>
   store.fetchMessages(channel.value.id, messages.value[0]?.id);
 
+// Enter breaks the line; Ctrl+Enter (Cmd+Enter on a Mac) sends.
 const onKeydown = event => {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  const isSendKey = event.key === 'Enter' && (event.ctrlKey || event.metaKey);
+  if (!isSendKey || event.isComposing) return;
   event.preventDefault();
+  // The page has its own Ctrl+Enter shortcuts, which must not run for this box.
+  event.stopPropagation();
   sendMessage();
 };
 
@@ -485,9 +500,11 @@ watch(query, debouncedSearch);
         <textarea
           v-else
           v-model="draft"
-          rows="2"
-          class="w-full !mb-0 text-sm resize-none"
-          :placeholder="$t('INTERNAL_CHAT.MESSAGE_PLACEHOLDER')"
+          :rows="composerRows"
+          class="w-full !h-auto !mb-0 text-sm resize-none"
+          :placeholder="
+            $t('INTERNAL_CHAT.MESSAGE_PLACEHOLDER', { shortcut: sendShortcut })
+          "
           @keydown="onKeydown"
           @paste="onPaste"
         />
@@ -585,6 +602,7 @@ watch(query, debouncedSearch);
             @click="askForHelp"
           />
           <Button
+            v-tooltip.top="sendShortcut"
             solid
             blue
             sm

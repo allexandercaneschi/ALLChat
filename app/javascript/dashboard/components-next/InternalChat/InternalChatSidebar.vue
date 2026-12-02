@@ -15,6 +15,11 @@ import InternalChatChannelList from './InternalChatChannelList.vue';
 import InternalChatThread from './InternalChatThread.vue';
 import { callAttention } from './attention';
 import { messagePreview } from './attachments';
+import {
+  MAX_PANEL_WIDTH,
+  MIN_PANEL_WIDTH,
+  usePanelResize,
+} from './usePanelResize';
 
 // ALLChat: right column with the internal team chat. It takes the place of the contact column:
 // opening one closes the other (they share the `is_*_open` UI settings of the right-hand panels).
@@ -25,6 +30,13 @@ const currentChat = useMapGetter('getSelectedChat');
 const { checkPermissions } = usePolicy();
 
 const isAuditing = ref(false);
+const panel = ref(null);
+const resize = usePanelResize(panel, 'internal_chat_width');
+const widthStyle = computed(() =>
+  resize.width.value
+    ? { '--internal-chat-width': `${resize.width.value}px` }
+    : undefined
+);
 const canAudit = computed(() =>
   checkPermissions(['administrator', 'supervisor'])
 );
@@ -80,8 +92,30 @@ onMounted(async () => {
 <template>
   <div
     v-if="isOpen"
-    class="bg-n-surface-2 h-full overflow-hidden flex flex-col fixed top-0 z-40 w-full max-w-sm transition-transform duration-300 ease-in-out ltr:right-0 rtl:left-0 md:static md:w-[320px] md:min-w-[320px] ltr:border-l rtl:border-r border-n-weak 2xl:min-w-[360px] 2xl:w-[360px] shadow-lg md:shadow-none"
+    ref="panel"
+    :style="widthStyle"
+    class="bg-n-surface-2 h-full overflow-hidden flex flex-col fixed top-0 z-40 w-full max-w-sm transition-transform duration-300 ease-in-out ltr:right-0 rtl:left-0 md:relative md:z-auto md:shrink-0 md:w-[var(--internal-chat-width,320px)] md:min-w-[320px] md:max-w-[60vw] ltr:border-l rtl:border-r border-n-weak 2xl:w-[var(--internal-chat-width,360px)] shadow-lg md:shadow-none"
   >
+    <!-- Resize handle (desktop only): drag it, use the arrow keys, or double click to restore. -->
+    <div
+      v-tooltip.left="$t('INTERNAL_CHAT.RESIZE')"
+      role="separator"
+      aria-orientation="vertical"
+      :aria-label="$t('INTERNAL_CHAT.RESIZE')"
+      :aria-valuenow="resize.width.value || undefined"
+      :aria-valuemin="MIN_PANEL_WIDTH"
+      :aria-valuemax="MAX_PANEL_WIDTH"
+      tabindex="0"
+      data-testid="resize-handle"
+      class="absolute top-0 z-20 hidden w-1.5 h-full outline-none touch-none md:block cursor-col-resize ltr:left-0 rtl:right-0 hover:bg-n-brand focus-visible:bg-n-brand"
+      :class="{ 'bg-n-brand': resize.isResizing.value }"
+      @pointerdown="resize.onPointerDown"
+      @pointermove="resize.onPointerMove"
+      @pointerup="resize.onPointerUp"
+      @pointercancel="resize.onPointerUp"
+      @keydown="resize.onKeydown"
+      @dblclick="resize.reset"
+    />
     <div
       class="flex items-center justify-between px-4 py-3 border-b border-n-weak"
     >

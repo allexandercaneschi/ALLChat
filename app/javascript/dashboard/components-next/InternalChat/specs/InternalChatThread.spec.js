@@ -122,7 +122,9 @@ describe('InternalChatThread', () => {
     const { wrapper } = createThread(directChannel);
 
     await wrapper.find('textarea').setValue('oi Bruno');
-    await buttonByLabel(wrapper, 'INTERNAL_CHAT.SEND').trigger('click');
+    await wrapper
+      .find('button[data-label="INTERNAL_CHAT.SEND"]')
+      .trigger('click');
     await vi.waitFor(() =>
       expect(InternalChatAPI.sendMessage).toHaveBeenCalledWith(10, {
         content: 'oi Bruno',
@@ -136,10 +138,56 @@ describe('InternalChatThread', () => {
     );
   });
 
+  it('breaks the line on Enter and only sends with Ctrl+Enter or Cmd+Enter', async () => {
+    InternalChatAPI.sendMessage.mockResolvedValue({
+      data: { id: 1, channel_id: 10, kind: 'text', created_at: 5 },
+    });
+    const { wrapper } = createThread(directChannel);
+    const textarea = wrapper.find('textarea');
+    await textarea.setValue('primeira linha');
+
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      cancelable: true,
+    });
+    textarea.element.dispatchEvent(enter);
+    await textarea.trigger('keydown', { key: 'Enter', shiftKey: true });
+
+    // Not prevented: the browser writes the new line.
+    expect(enter.defaultPrevented).toBe(false);
+    expect(InternalChatAPI.sendMessage).not.toHaveBeenCalled();
+
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true });
+    await vi.waitFor(() =>
+      expect(InternalChatAPI.sendMessage).toHaveBeenCalledTimes(1)
+    );
+
+    await vi.waitFor(() => expect(textarea.element.value).toBe(''));
+    await textarea.setValue('outra');
+    await textarea.trigger('keydown', { key: 'Enter', metaKey: true });
+    await vi.waitFor(() =>
+      expect(InternalChatAPI.sendMessage).toHaveBeenCalledTimes(2)
+    );
+  });
+
+  it('grows the box with the lines being written, up to a limit', async () => {
+    const { wrapper } = createThread(directChannel);
+    const textarea = wrapper.find('textarea');
+    expect(textarea.attributes('rows')).toBe('2');
+
+    await textarea.setValue('1\n2\n3\n4');
+    expect(textarea.attributes('rows')).toBe('4');
+
+    await textarea.setValue('\n'.repeat(30));
+    expect(textarea.attributes('rows')).toBe('8');
+  });
+
   it('does not send an empty message', async () => {
     const { wrapper } = createThread(directChannel);
 
-    await buttonByLabel(wrapper, 'INTERNAL_CHAT.SEND').trigger('click');
+    await wrapper
+      .find('button[data-label="INTERNAL_CHAT.SEND"]')
+      .trigger('click');
 
     expect(InternalChatAPI.sendMessage).not.toHaveBeenCalled();
   });
@@ -214,7 +262,9 @@ describe('InternalChatThread', () => {
 
     await buttonByLabel(wrapper, 'INTERNAL_CHAT.URGENT.LABEL').trigger('click');
     await wrapper.find('textarea').setValue('agora');
-    await buttonByLabel(wrapper, 'INTERNAL_CHAT.SEND').trigger('click');
+    await wrapper
+      .find('button[data-label="INTERNAL_CHAT.SEND"]')
+      .trigger('click');
 
     await vi.waitFor(() =>
       expect(InternalChatAPI.sendMessage).toHaveBeenCalledWith(10, {
@@ -280,7 +330,9 @@ describe('InternalChatThread', () => {
       .find(button => button.text() === 'Bruno')
       .trigger('click');
     await wrapper.find('textarea').setValue('@Bruno olha');
-    await buttonByLabel(wrapper, 'INTERNAL_CHAT.SEND').trigger('click');
+    await wrapper
+      .find('button[data-label="INTERNAL_CHAT.SEND"]')
+      .trigger('click');
 
     await vi.waitFor(() =>
       expect(InternalChatAPI.sendMessage).toHaveBeenCalledWith(11, {

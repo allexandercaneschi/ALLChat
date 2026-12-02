@@ -134,6 +134,12 @@ agora) e consultar `inbox.out_of_office?`. A decisão fica em `InternalChat::Pus
   A limpeza (`Retention::PurgeExpiredJob`, diária às 03:00 UTC) **só roda nas contas em que
   `retention_cleanup_enabled` está ligado (desligado por padrão)** e só remove conversas de clientes **resolvidas**.
   `bundle exec rails retention:report` mostra, por conta, o que seria removido, sem apagar nada.
+- **Escrever e ler mensagens**: **Enter pula linha; Ctrl+Enter (Cmd+Enter no Mac) envia**, e a caixa cresce até 8
+  linhas. Endereços (`http`, `https`, `ftp`, `www.`) e e-mails viram links que abrem em outra aba; o texto continua
+  sendo texto puro (sem HTML nem formatação). Endereços e comandos longos quebram dentro do balão.
+- **Largura da coluna** (computador): arraste a borda interna (ou use as setas com ela em foco); vai de 320 a 900 px,
+  no máximo 60% da janela. Duplo clique volta ao padrão. Fica salva nas preferências do agente
+  (`internal_chat_width`, `usePanelResize.js`).
 - **Anexos e áudio** (`InternalChat::Message#files`, ActiveStorage): arquivos e mensagens de voz nas conversas diretas
   e nas salas (time e empresa). Detalhes na seção [Anexos e áudio](#anexos-e-áudio) abaixo.
 - **Front**: coluna lateral direita (`components-next/InternalChat/`) que alterna com contato e copilot, atalho

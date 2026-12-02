@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { MESSAGE_KINDS } from 'dashboard/stores/internalChat';
 import InternalChatAttachment from './InternalChatAttachment.vue';
+import { splitLinks } from './helpers';
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -57,6 +58,8 @@ const nudgeText = computed(() =>
     : t('INTERNAL_CHAT.NUDGE.FROM_OTHER', { name: props.message.sender?.name })
 );
 
+const contentParts = computed(() => splitLinks(props.message.content || ''));
+
 const time = computed(() =>
   new Date(props.message.created_at * 1000).toLocaleTimeString([], {
     hour: '2-digit',
@@ -76,14 +79,14 @@ const time = computed(() =>
   </p>
   <div
     v-else
-    class="flex flex-col gap-0.5 max-w-[85%]"
+    class="flex flex-col gap-0.5 min-w-0 max-w-[85%]"
     :class="isOwn ? 'items-end ms-auto' : 'items-start me-auto'"
   >
     <span v-if="showSender && !isOwn" class="text-xs text-n-slate-11 px-1">
       {{ message.sender?.name }}
     </span>
     <div
-      class="px-3 py-2 text-sm whitespace-pre-wrap break-words rounded-xl"
+      class="max-w-full px-3 py-2 text-sm rounded-xl"
       :class="[
         isOwn ? 'bg-n-brand text-n-on-brand' : 'bg-n-alpha-2 text-n-slate-12',
         {
@@ -120,7 +123,27 @@ const time = computed(() =>
           :audit="audit"
         />
       </div>
-      {{ message.content }}
+      <!-- `anywhere` also breaks long addresses and commands, which would otherwise overflow the panel. -->
+      <p
+        v-if="message.content"
+        data-testid="message-content"
+        class="!m-0 whitespace-pre-wrap [overflow-wrap:anywhere]"
+      >
+        <!-- v-text: with pre-wrap, any space of the template around an interpolation would be shown. -->
+        <!-- eslint-disable vue/no-v-text -->
+        <template v-for="(part, index) in contentParts" :key="index">
+          <a
+            v-if="part.href"
+            :href="part.href"
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            class="underline !text-current hover:opacity-80"
+            v-text="part.text"
+          />
+          <span v-else v-text="part.text" />
+        </template>
+        <!-- eslint-enable vue/no-v-text -->
+      </p>
       <div v-if="isHelpRequest" class="flex flex-col gap-2 mt-2">
         <span class="text-xs text-n-slate-11">{{ helpStatus }}</span>
         <div v-if="canClaim || canResolve" class="flex gap-2">
