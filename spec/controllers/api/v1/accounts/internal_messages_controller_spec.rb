@@ -303,7 +303,9 @@ RSpec.describe 'Internal chat messages API', type: :request do
     end
 
     it 'accepts an installer' do
-      installer = Rack::Test::UploadedFile.new(StringIO.new("MZ\x90\x00\x03\x00\x00\x00".b), 'application/x-msdownload', original_filename: 'instalador.exe')
+      installer = Rack::Test::UploadedFile.new(
+        StringIO.new("MZ\x90\x00\x03\x00\x00\x00".b), 'application/x-msdownload', original_filename: 'instalador.exe'
+      )
 
       send_files([installer])
 
