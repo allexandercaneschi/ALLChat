@@ -301,8 +301,7 @@ pt_BR:
       already_claimed: 'Alguém já assumiu este pedido de ajuda'
       not_a_help_request: 'Esta mensagem não é um pedido de ajuda'
       too_many_files: 'Você pode enviar até %{count} arquivos por mensagem'
-      file_too_large: '"%{filename}" é maior que %{max} MB'
-      file_type_not_allowed: 'O tipo do arquivo "%{filename}" não é permitido'
+      file_too_large: '"%{filename}" é maior que %{max}'
       file_not_found: 'Arquivo não encontrado'
   conversations:
     requests:

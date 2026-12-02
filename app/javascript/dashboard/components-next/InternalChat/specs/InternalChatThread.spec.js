@@ -412,12 +412,29 @@ describe('InternalChatThread', () => {
       ).toBe('segue o relatório');
     });
 
-    it('does not add files of a type that is not allowed or that are too large', async () => {
+    it('attaches an installer, whatever its type', async () => {
       const { wrapper } = createThread(directChannel);
 
       await pickFiles(wrapper, [
-        buildFile('programa.exe', 'application/x-msdownload'),
-        buildFile('enorme.pdf', 'application/pdf', 26 * 1024 * 1024),
+        buildFile(
+          'instalador.exe',
+          'application/x-msdownload',
+          800 * 1024 * 1024
+        ),
+      ]);
+
+      expect(pendingFiles(wrapper).text()).toContain('instalador.exe');
+    });
+
+    it('does not add a file over the size limit', async () => {
+      const { wrapper } = createThread(directChannel);
+
+      await pickFiles(wrapper, [
+        buildFile(
+          'enorme.iso',
+          'application/x-iso9660-image',
+          3 * 1024 * 1024 * 1024
+        ),
       ]);
 
       expect(pendingFiles(wrapper).exists()).toBe(false);

@@ -2,10 +2,13 @@
 # (conversation members through the message policy, auditors through the audit policy).
 #
 # The file is sent by the application, not through a public Active Storage link, so every download
-# goes through an authorization check. Only images and audio are shown inline; everything else is
-# downloaded as an attachment.
+# goes through an authorization check. It is streamed in chunks (installers can be gigabytes), which
+# runs the action in its own thread (ActionController::Live): include this only in controllers that do
+# nothing but serve a file. Only images and audio are shown inline; everything else is downloaded as an
+# attachment, and Active Storage serves the types a browser could run as plain binary.
 module InternalChat::FileServing
   extend ActiveSupport::Concern
+  include ActiveStorage::Streaming
 
   private
 
@@ -16,6 +19,6 @@ module InternalChat::FileServing
     blob = attachment.blob
     inline = InternalChat::AttachmentRules::INLINE_CATEGORIES.include?(InternalChat::AttachmentRules.category(blob.content_type))
     response.headers['Cache-Control'] = 'private, no-store'
-    send_data blob.download, filename: blob.filename.to_s, type: blob.content_type, disposition: inline ? 'inline' : 'attachment'
+    send_blob_stream blob, disposition: inline ? 'inline' : 'attachment'
   end
 end

@@ -1,8 +1,6 @@
 # ALLChat: audit of internal conversations. Administrators read every conversation of the account and
 # each supervisor reads the ones of their teams. Every read is written to InternalChat::AuditLog.
 class Api::V1::Accounts::InternalAuditsController < Api::V1::Accounts::BaseController
-  include InternalChat::FileServing
-
   PAGE_SIZE = 50
 
   def index
@@ -16,15 +14,6 @@ class Api::V1::Accounts::InternalAuditsController < Api::V1::Accounts::BaseContr
     authorize channel, :show?, policy_class: InternalChat::AuditPolicy
     InternalChat::AuditLog.create!(account: Current.account, auditor: Current.user, channel: channel, action: 'read_messages')
     render json: { channel: channel_json(channel) }.merge(messages_page(channel))
-  end
-
-  # Download of a file of an audited conversation. Each download is written to the audit log.
-  def download
-    channel = auditable_channels.find(params[:id])
-    authorize channel, :show?, policy_class: InternalChat::AuditPolicy
-    message = channel.messages.includes(files_attachments: :blob).find(params[:message_id])
-    InternalChat::AuditLog.create!(account: Current.account, auditor: Current.user, channel: channel, action: 'read_file')
-    send_message_file(message)
   end
 
   private

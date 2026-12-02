@@ -362,8 +362,7 @@ en:
       already_claimed: 'Someone already took this help request'
       not_a_help_request: 'This message is not a help request'
       too_many_files: 'You can send up to %{count} files per message'
-      file_too_large: '"%{filename}" is larger than %{max} MB'
-      file_type_not_allowed: '"%{filename}" is not an allowed file type'
+      file_too_large: '"%{filename}" is larger than %{max}'
       file_not_found: 'File not found'
   conversations:
     requests:

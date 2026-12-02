@@ -122,9 +122,9 @@ class InternalChat::Message < ApplicationRecord
     rules = InternalChat::AttachmentRules
     filename = blob.filename.to_s
     if blob.byte_size > rules::MAX_FILE_SIZE
-      errors.add(:files, I18n.t('internal_chat.errors.file_too_large', filename: filename, max: rules::MAX_FILE_SIZE / 1.megabyte))
+      max = ActiveSupport::NumberHelper.number_to_human_size(rules::MAX_FILE_SIZE)
+      errors.add(:files, I18n.t('internal_chat.errors.file_too_large', filename: filename, max: max))
     end
-    errors.add(:files, I18n.t('internal_chat.errors.file_type_not_allowed', filename: filename)) unless rules.allowed?(blob.content_type)
   end
 
   def sender_belongs_to_channel

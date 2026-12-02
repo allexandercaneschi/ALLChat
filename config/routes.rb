@@ -237,13 +237,13 @@ Rails.application.routes.draw do
             resources :internal_messages, path: 'messages', only: [:index, :create] do
               post :claim, on: :member
               post :resolve, on: :member
-              get 'files/:file_id', action: :download, on: :member, as: :download
+              get 'files/:file_id', to: 'internal_message_files#show', on: :member, as: :download
             end
           end
           resources :internal_help_requests, path: 'internal_chat/help_requests', only: [:create]
           resource :internal_search, path: 'internal_chat/search', only: [:show], controller: 'internal_search'
           resources :internal_audits, path: 'internal_chat/audit', only: [:index, :show] do
-            get 'messages/:message_id/files/:file_id', action: :download, on: :member, as: :download
+            get 'messages/:message_id/files/:file_id', to: 'internal_audit_files#show', on: :member, as: :download
           end
           resources :internal_rooms, path: 'internal_chat/rooms', only: [:index, :update]
 

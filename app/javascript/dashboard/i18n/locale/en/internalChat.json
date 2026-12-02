@@ -62,8 +62,7 @@
       "FILE_PREVIEW": "{count} file(s)",
       "ERRORS": {
         "TOO_MANY": "You can attach up to {count} files per message. \"{name}\" was not added.",
-        "TOO_LARGE": "\"{name}\" is larger than {max} MB.",
-        "TYPE": "The type of \"{name}\" is not allowed.",
+        "TOO_LARGE": "\"{name}\" is larger than {max}.",
         "REQUEST_TOO_LARGE": "The files are too large to send. Send fewer or smaller files.",
         "MIC_DENIED": "Allow the microphone in the browser to record a voice message.",
         "MIC_UNAVAILABLE": "Could not use the microphone.",

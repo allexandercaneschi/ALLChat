@@ -143,20 +143,20 @@ RSpec.describe InternalChat::Message do
       )
     end
 
-    it 'rejects a type that is not allowed' do
+    it 'accepts any file type, such as an installer' do
       message = build_message(content: 'segue')
       attach(message, name: 'contacts.csv', type: 'application/x-msdownload')
 
-      expect(message).not_to be_valid
-      expect(message.errors[:files].first).to include('contacts.csv')
+      expect(message).to be_valid
     end
 
-    it 'rejects a file over the size limit' do
+    it 'rejects a file over the size limit, saying the limit' do
+      stub_const('InternalChat::AttachmentRules::MAX_FILE_SIZE', 10.kilobytes)
       message = build_message(content: 'segue')
-      attach(message, name: 'large_file.pdf', type: 'application/pdf')
+      attach(message)
 
       expect(message).not_to be_valid
-      expect(message.errors[:files].first).to include('25')
+      expect(message.errors[:files].first).to include('avatar.png', '10 KB')
     end
 
     it 'rejects more files than the limit' do

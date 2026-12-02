@@ -19,12 +19,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import InternalChatMessageBubble from './InternalChatMessageBubble.vue';
 import InternalChatPendingFiles from './InternalChatPendingFiles.vue';
 import InternalChatRecorderBar from './InternalChatRecorderBar.vue';
-import {
-  ACCEPTED_FILE_TYPES,
-  MAX_FILE_SIZE_MB,
-  MAX_FILES,
-  sortFiles,
-} from './attachments';
+import { MAX_FILE_SIZE_LABEL, MAX_FILES, sortFiles } from './attachments';
 import { isRecordingSupported, useVoiceRecorder } from './useVoiceRecorder';
 import { getChannelTitle } from './helpers';
 
@@ -109,13 +104,12 @@ const addFiles = files => {
   const { accepted, rejected } = sortFiles(files, pendingFiles.value.length);
   pendingFiles.value = [...pendingFiles.value, ...accepted];
   if (!rejected.length) return;
-  const params = { max: MAX_FILE_SIZE_MB, count: MAX_FILES };
+  const params = { max: MAX_FILE_SIZE_LABEL, count: MAX_FILES };
   const reasonText = {
     TOO_MANY: name =>
       t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.TOO_MANY', { ...params, name }),
     TOO_LARGE: name =>
       t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.TOO_LARGE', { ...params, name }),
-    TYPE: name => t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.TYPE', { name }),
   };
   useAlert(
     rejected.map(({ reason, name }) => reasonText[reason](name)).join(' ')
@@ -513,7 +507,6 @@ watch(query, debouncedSearch);
             multiple
             class="hidden"
             data-testid="file-input"
-            :accept="ACCEPTED_FILE_TYPES"
             @change="onFilesPicked"
           />
           <Button

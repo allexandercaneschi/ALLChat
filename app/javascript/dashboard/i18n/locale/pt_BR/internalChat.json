@@ -62,8 +62,7 @@
       "FILE_PREVIEW": "{count} arquivo(s)",
       "ERRORS": {
         "TOO_MANY": "Você pode anexar até {count} arquivos por mensagem. \"{name}\" não foi adicionado.",
-        "TOO_LARGE": "\"{name}\" é maior que {max} MB.",
-        "TYPE": "O tipo de \"{name}\" não é permitido.",
+        "TOO_LARGE": "\"{name}\" é maior que {max}.",
         "REQUEST_TOO_LARGE": "Os arquivos são grandes demais para enviar. Envie menos arquivos ou arquivos menores.",
         "MIC_DENIED": "Permita o microfone no navegador para gravar uma mensagem de áudio.",
         "MIC_UNAVAILABLE": "Não foi possível usar o microfone.",

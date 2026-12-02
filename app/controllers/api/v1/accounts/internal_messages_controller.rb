@@ -1,7 +1,5 @@
 # ALLChat: messages of an internal chat channel.
 class Api::V1::Accounts::InternalMessagesController < Api::V1::Accounts::BaseController
-  include InternalChat::FileServing
-
   rescue_from CustomExceptions::InternalChat::Error, with: :render_error_response
   # Same response as everywhere, plus `error` (a readable text) for the screen, as the other chat errors have.
   rescue_from ActiveRecord::RecordInvalid, with: :render_invalid_message
@@ -13,7 +11,7 @@ class Api::V1::Accounts::InternalMessagesController < Api::V1::Accounts::BaseCon
   SENDABLE_KINDS = %w[text nudge].freeze
 
   before_action :fetch_channel
-  before_action :fetch_message, only: [:claim, :resolve, :download]
+  before_action :fetch_message, only: [:claim, :resolve]
 
   def index
     authorize InternalChat::Message.new(channel: @channel), :index?
@@ -28,12 +26,6 @@ class Api::V1::Accounts::InternalMessagesController < Api::V1::Accounts::BaseCon
     authorize InternalChat::Message.new(channel: @channel), :create?
     message = InternalChat::Messages::CreateService.new(channel: @channel, sender: Current.user, **message_attributes).perform
     render json: message.push_event_data
-  end
-
-  # Downloads one file of a message (the file id is the Active Storage attachment id from `attachments`).
-  def download
-    authorize @message, :download?
-    send_message_file(@message)
   end
 
   def claim

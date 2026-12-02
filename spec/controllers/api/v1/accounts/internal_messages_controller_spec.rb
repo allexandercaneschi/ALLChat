@@ -302,21 +302,23 @@ RSpec.describe 'Internal chat messages API', type: :request do
       expect(response.parsed_body['attachments'].first).to include('content_type' => 'audio/mp4', 'category' => 'audio')
     end
 
-    it 'rejects a type that is not allowed, with a readable error' do
-      exe = Rack::Test::UploadedFile.new(StringIO.new("MZ\x90\x00\x03\x00\x00\x00".b), 'application/pdf', original_filename: 'fatura.pdf')
+    it 'accepts an installer' do
+      installer = Rack::Test::UploadedFile.new(StringIO.new("MZ\x90\x00\x03\x00\x00\x00".b), 'application/x-msdownload', original_filename: 'instalador.exe')
 
-      send_files([exe])
+      send_files([installer])
 
-      expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to include('fatura.pdf')
-      expect(channel.messages.count).to eq(0)
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body['attachments'].first).to include('filename' => 'instalador.exe', 'category' => 'file')
     end
 
-    it 'rejects a file over the size limit' do
-      send_files([upload('large_file.pdf', 'application/pdf')])
+    it 'rejects a file over the size limit, with a readable error' do
+      stub_const('InternalChat::AttachmentRules::MAX_FILE_SIZE', 10.kilobytes)
+
+      send_files([upload('avatar.png', 'image/png')])
 
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to include('25 MB')
+      expect(response.parsed_body['error']).to include('avatar.png', '10 KB')
+      expect(channel.messages.count).to eq(0)
     end
 
     it 'rejects too many files' do
@@ -397,6 +399,16 @@ RSpec.describe 'Internal chat messages API', type: :request do
 
       expect(response.headers['Content-Disposition']).to start_with('attachment')
       expect(response.headers['Content-Disposition']).to include('sample.pdf')
+    end
+
+    it 'never serves a page or script as something the browser would run' do
+      page = Rack::Test::UploadedFile.new(StringIO.new('<html><script>alert(1)</script></html>'), 'text/html', original_filename: 'pagina.html')
+      html_message = InternalChat::Messages::CreateService.new(channel: channel, sender: ana, files: [page]).perform
+
+      get "#{path}/#{html_message.id}/files/#{html_message.files.attachments.first.id}", headers: bruno.create_new_auth_token
+
+      expect(response.media_type).to eq('application/octet-stream')
+      expect(response.headers['Content-Disposition']).to start_with('attachment')
     end
 
     it 'does not send the file to anyone else, not even an administrator' do

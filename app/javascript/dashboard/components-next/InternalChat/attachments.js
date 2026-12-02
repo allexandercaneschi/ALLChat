@@ -1,7 +1,8 @@
 // ALLChat: attachments of the internal chat. The server decides what is accepted; these limits only
 // warn early. Keep them in sync with InternalChat::AttachmentRules (app/models/internal_chat/attachment_rules.rb).
-export const MAX_FILES = 5;
-export const MAX_FILE_SIZE = 25 * 1024 * 1024;
+// Any file type is accepted (installers, archives...): only images and audio are shown, the rest is downloaded.
+export const MAX_FILES = 10;
+export const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024;
 // A voice recording stops by itself at this length (about 3 MB in Opus).
 export const MAX_RECORDING_SECONDS = 600;
 
@@ -19,42 +20,11 @@ const AUDIO_TYPES = [
   'audio/x-wav',
   'audio/vnd.wave',
 ];
-const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
-const DOCUMENT_TYPES = [
-  'text/csv',
-  'text/plain',
-  'text/rtf',
-  'application/json',
-  'application/pdf',
-  'application/rtf',
-  'application/zip',
-  'application/x-7z-compressed',
-  'application/vnd.rar',
-  'application/x-tar',
-  'application/msword',
-  'application/vnd.ms-excel',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.oasis.opendocument.text',
-  'application/vnd.oasis.opendocument.spreadsheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-];
-const ALLOWED_TYPES = [
-  ...IMAGE_TYPES,
-  ...AUDIO_TYPES,
-  ...VIDEO_TYPES,
-  ...DOCUMENT_TYPES,
-];
-
 export const ATTACHMENT_CATEGORIES = {
   IMAGE: 'image',
   AUDIO: 'audio',
   FILE: 'file',
 };
-
-// Value for the `accept` attribute of the file input.
-export const ACCEPTED_FILE_TYPES = ALLOWED_TYPES.join(',');
 
 // "audio/webm;codecs=opus" -> "audio/webm"
 const bareType = type => (type || '').split(';')[0].trim().toLowerCase();
@@ -69,7 +39,9 @@ export const categoryOfType = type => {
 export const formatFileSize = bytes => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 };
 
 // "75" -> "01:15"
@@ -79,19 +51,17 @@ export const formatDuration = totalSeconds => {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 };
 
-export const MAX_FILE_SIZE_MB = MAX_FILE_SIZE / (1024 * 1024);
+export const MAX_FILE_SIZE_LABEL = formatFileSize(MAX_FILE_SIZE);
 
 // Splits the files a person chose, pasted or dropped into the ones that can go and the reasons for
 // the ones that cannot. `pendingCount` is how many files are already waiting in the composer.
-// Reasons: { reason: 'TOO_MANY' | 'TOO_LARGE' | 'TYPE', name }
+// Reasons: { reason: 'TOO_MANY' | 'TOO_LARGE', name }
 export const sortFiles = (files, pendingCount = 0) => {
   const accepted = [];
   const rejected = [];
   files.forEach(file => {
     if (pendingCount + accepted.length >= MAX_FILES) {
       rejected.push({ reason: 'TOO_MANY', name: file.name });
-    } else if (!ALLOWED_TYPES.includes(bareType(file.type))) {
-      rejected.push({ reason: 'TYPE', name: file.name });
     } else if (file.size > MAX_FILE_SIZE) {
       rejected.push({ reason: 'TOO_LARGE', name: file.name });
     } else {

@@ -158,14 +158,17 @@ Na coluna do chat interno dá para enviar arquivos e mensagens de voz.
 
 | Regra | Valor | Onde |
 |---|---|---|
-| Arquivos por mensagem | 5 | `InternalChat::AttachmentRules::MAX_FILES` / `attachments.js` |
-| Tamanho por arquivo | 25 MB | `AttachmentRules::MAX_FILE_SIZE` / `attachments.js` |
+| Arquivos por mensagem | 10 | `InternalChat::AttachmentRules::MAX_FILES` / `attachments.js` |
+| Tamanho por arquivo | 2 GB | `AttachmentRules::MAX_FILE_SIZE` / `attachments.js` |
 | Duração da gravação | 10 min (600 s) | `MAX_RECORDING_SECONDS` (front) |
-| Tipos | imagens (png, jpeg, gif, webp), áudio (webm, ogg/opus, mp4/m4a, aac, mp3, wav), vídeo (mp4, webm, mov), PDF, texto, CSV, JSON, RTF, Office/OpenDocument, ZIP, 7z, RAR, TAR | `AttachmentRules::ALLOWED_TYPES` / `attachments.js` |
+| Tipos | qualquer tipo (instaladores, imagens de disco, compactados, documentos, vídeo...) | sem lista; só imagem e áudio têm visualização |
 
-Não são aceitos executáveis, scripts, HTML e SVG. O tipo é **detectado pelo servidor** (Marcel, pelo conteúdo e nome
-do arquivo), não pelo que o navegador declara; o tipo declarado só desempata contêineres ambíguos (por exemplo, uma
-gravação de voz WebM que seria lida como vídeo). Erros voltam como 422 (`error`, `message`, `attributes`).
+Qualquer tipo de arquivo é aceito, inclusive instaladores. O que torna isso seguro é a entrega: só imagem e áudio abrem
+na tela; todo o resto é **baixado** (`Content-Disposition: attachment`), e os tipos que o navegador executaria (HTML,
+SVG, XML, JavaScript) são servidos como binário pelo Active Storage. O tipo é detectado pelo servidor (Marcel, pelo
+conteúdo e nome), não pelo que o navegador declara; o tipo declarado só desempata contêineres ambíguos (por exemplo,
+uma gravação de voz WebM que seria lida como vídeo). **Não há antivírus**: um instalador enviado por um colega é
+tratado como qualquer arquivo. Erros voltam como 422 (`error`, `message`, `attributes`).
 
 **Backend:**
 - `has_many_attached :files` em `InternalChat::Message`, com validações de quantidade, tamanho e tipo
@@ -187,9 +190,18 @@ gravação de voz WebM que seria lida como vídeo). Erros voltam como 422 (`erro
   prévia na lista de conversas, na busca e no alerta usa o mesmo texto ("Anexo", "Mensagem de áudio" ou o nome).
 
 **Pontos de atenção:**
-- Nginx/proxy: o limite de corpo da requisição (`client_max_body_size`) precisa ser maior que 5 × 25 MB para aceitar
-  o envio máximo; se for menor, o servidor responde 413 e o front mostra "arquivos grandes demais". Não foi
-  verificado em produção.
+- **Proxy/nginx (ação na infraestrutura, não feita aqui):** o limite padrão do nginx é 1 MB. Para aceitar arquivos de
+  até 2 GB é preciso ajustar o servidor de produção: `client_max_body_size` acima do maior envio (cada arquivo de 2 GB;
+  uma mensagem com vários pode somar mais), `client_body_timeout`/`proxy_read_timeout`/`proxy_send_timeout` longos
+  (upload e download demorados) e `proxy_request_buffering off` (senão o nginx guarda o arquivo inteiro em disco antes
+  de repassar). Também precisa de espaço em disco para o `tmp` do Rails durante o envio e para o armazenamento. Se o
+  limite do proxy for menor, o servidor responde 413 e o front mostra "arquivos grandes demais". Pode ser necessário
+  reduzir `MAX_FILE_SIZE` se a infraestrutura não aguentar 2 GB.
+- **Download em fluxo:** o arquivo é enviado em partes (`send_blob_stream`, `ActionController::Live`), sem carregar tudo
+  na memória do servidor. Por isso o download fica em controllers próprios (`InternalMessageFilesController` e
+  `InternalAuditFilesController`). Cada download ocupa uma thread do Puma durante a transferência.
+- **Navegador:** o arquivo baixado passa pela memória do navegador (blob) antes de salvar; arquivos de vários GB podem
+  pesar em computadores com pouca memória. Um download direto sem blob exigiria um link assinado de curta duração.
 - Safari: grava em MP4/AAC e toca WebM só nas versões recentes; áudio gravado no Chrome pode não tocar em Safari antigo.
 - Armazenamento: usa o serviço de ActiveStorage já configurado da instalação (disco ou S3).
 

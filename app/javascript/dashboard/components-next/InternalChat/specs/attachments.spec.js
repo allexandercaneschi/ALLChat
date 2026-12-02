@@ -1,5 +1,4 @@
 import {
-  ACCEPTED_FILE_TYPES,
   MAX_FILES,
   MAX_FILE_SIZE,
   buildMessageForm,
@@ -28,11 +27,13 @@ describe('attachments helpers', () => {
   });
 
   describe('sortFiles', () => {
-    it('accepts allowed types within the limits', () => {
+    it('accepts any type within the limits, installers included', () => {
       const files = [
         buildFile('foto.png', 'image/png'),
         buildFile('audio.webm', 'audio/webm;codecs=opus'),
         buildFile('relatorio.pdf', 'application/pdf'),
+        buildFile('instalador.exe', 'application/x-msdownload'),
+        buildFile('semtipo', ''),
       ];
 
       const { accepted, rejected } = sortFiles(files);
@@ -41,20 +42,22 @@ describe('attachments helpers', () => {
       expect(rejected).toEqual([]);
     });
 
-    it('rejects types that are not allowed and files that are too large', () => {
+    it('rejects only files that are too large', () => {
       const { accepted, rejected } = sortFiles([
-        buildFile('programa.exe', 'application/x-msdownload'),
-        buildFile('semtipo', ''),
-        buildFile('grande.pdf', 'application/pdf', MAX_FILE_SIZE + 1),
-        buildFile('limite.pdf', 'application/pdf', MAX_FILE_SIZE),
+        buildFile(
+          'grande.iso',
+          'application/x-iso9660-image',
+          MAX_FILE_SIZE + 1
+        ),
+        buildFile('limite.iso', 'application/x-iso9660-image', MAX_FILE_SIZE),
       ]);
 
-      expect(accepted.map(file => file.name)).toEqual(['limite.pdf']);
-      expect(rejected).toEqual([
-        { reason: 'TYPE', name: 'programa.exe' },
-        { reason: 'TYPE', name: 'semtipo' },
-        { reason: 'TOO_LARGE', name: 'grande.pdf' },
-      ]);
+      expect(accepted.map(file => file.name)).toEqual(['limite.iso']);
+      expect(rejected).toEqual([{ reason: 'TOO_LARGE', name: 'grande.iso' }]);
+    });
+
+    it('allows installers of gigabytes', () => {
+      expect(MAX_FILE_SIZE).toBeGreaterThanOrEqual(2 * 1024 * 1024 * 1024);
     });
 
     it('counts the files already waiting against the limit', () => {
@@ -68,12 +71,6 @@ describe('attachments helpers', () => {
 
       expect(accepted.map(file => file.name)).toEqual(['a.png', 'b.png']);
       expect(rejected).toEqual([{ reason: 'TOO_MANY', name: 'c.png' }]);
-    });
-
-    it('lists the accepted types for the file picker', () => {
-      expect(ACCEPTED_FILE_TYPES).toContain('image/png');
-      expect(ACCEPTED_FILE_TYPES).toContain('audio/webm');
-      expect(ACCEPTED_FILE_TYPES).not.toContain('application/x-msdownload');
     });
   });
 
@@ -108,6 +105,7 @@ describe('attachments helpers', () => {
       expect(formatFileSize(500)).toBe('500 B');
       expect(formatFileSize(2048)).toBe('2 KB');
       expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 MB');
+      expect(formatFileSize(1.5 * 1024 * 1024 * 1024)).toBe('1.5 GB');
     });
 
     it('formats the recording time', () => {
