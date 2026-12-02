@@ -1,4 +1,4 @@
-import { getChannelTitle, filterAgentsForChat } from '../helpers';
+import { getChannelTitle, filterAgentsForChat, splitLinks } from '../helpers';
 
 describe('InternalChat helpers', () => {
   describe('getChannelTitle', () => {
@@ -34,5 +34,32 @@ describe('InternalChat helpers', () => {
         2,
       ]);
     });
+  });
+});
+
+describe('splitLinks', () => {
+  const links = content => splitLinks(content).filter(part => part.href);
+
+  it('keeps a text without addresses as a single part', () => {
+    expect(splitLinks('sem link aqui')).toEqual([{ text: 'sem link aqui' }]);
+    expect(splitLinks('')).toEqual([]);
+  });
+
+  it('marks addresses and e-mails, keeping the rest of the text', () => {
+    expect(
+      splitLinks('veja https://exemplo.com/a?b=1, ou suporte@exemplo.com.')
+    ).toEqual([
+      { text: 'veja ' },
+      { text: 'https://exemplo.com/a?b=1', href: 'https://exemplo.com/a?b=1' },
+      { text: ', ou ' },
+      { text: 'suporte@exemplo.com', href: 'mailto:suporte@exemplo.com' },
+      { text: '.' },
+    ]);
+  });
+
+  it('does not take file names or unsafe schemes for links', () => {
+    expect(links('abra o leiame.md e rode script.sh')).toEqual([]);
+    // eslint-disable-next-line no-script-url
+    expect(links('javascript:alert(1) data:text/html,oi')).toEqual([]);
   });
 });

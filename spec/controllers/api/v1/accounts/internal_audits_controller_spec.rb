@@ -53,4 +53,59 @@ RSpec.describe 'Internal chat audit API', type: :request do
     get "#{path}/#{direct.id}", headers: agent.create_new_auth_token, as: :json
     expect(response).to have_http_status(:not_found)
   end
+
+  describe 'files' do
+    let!(:message) do
+      InternalChat::Messages::CreateService.new(
+        channel: direct, sender: ana, files: [Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png')]
+      ).perform
+    end
+    let(:file_path) { "#{path}/#{direct.id}/messages/#{message.id}/files/#{message.files.attachments.first.id}" }
+
+    it 'lists the files of the conversation for an administrator' do
+      get "#{path}/#{direct.id}", headers: administrator.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['payload'].last['attachments'].first).to include('filename' => 'avatar.png')
+    end
+
+    it 'sends the file to an administrator and records the download' do
+      expect { get file_path, headers: administrator.create_new_auth_token }.to change(InternalChat::AuditLog, :count).by(1)
+
+      expect(response).to have_http_status(:success)
+      expect(response.media_type).to eq('image/png')
+      expect(InternalChat::AuditLog.last).to have_attributes(auditor_id: administrator.id, channel_id: direct.id, action: 'read_file')
+    end
+
+    it 'gives an administrator a link to download the file, and records it' do
+      expect do
+        post "#{file_path}/link", headers: administrator.create_new_auth_token, as: :json
+      end.to change(InternalChat::AuditLog, :count).by(1)
+
+      expect(InternalChat::AuditLog.last).to have_attributes(auditor_id: administrator.id, channel_id: direct.id, action: 'read_file')
+
+      expect { get response.parsed_body['url'] }.not_to change(InternalChat::AuditLog, :count)
+      expect(response).to have_http_status(:success)
+      expect(response.headers['Content-Disposition']).to start_with('attachment')
+    end
+
+    it 'does not give the link to an agent or to a supervisor outside the teams' do
+      [agent, supervisor].each do |user|
+        expect { post "#{file_path}/link", headers: user.create_new_auth_token, as: :json }.not_to change(InternalChat::AuditLog, :count)
+
+        expect(response).to have_http_status(:not_found).or have_http_status(:unauthorized)
+      end
+    end
+
+    it 'does not send the file to a supervisor outside the teams of the conversation' do
+      expect { get file_path, headers: supervisor.create_new_auth_token }.not_to change(InternalChat::AuditLog, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not send the file to an agent' do
+      get file_path, headers: agent.create_new_auth_token
+
+      expect(response).to have_http_status(:not_found).or have_http_status(:unauthorized)
+    end
+  end
 end

@@ -9,6 +9,11 @@ vi.mock('dashboard/api/internalChat', () => ({
     markRead: vi.fn(),
     getMessages: vi.fn(),
     sendMessage: vi.fn(),
+    sendMessageWithFiles: vi.fn(),
+    downloadFile: vi.fn(),
+    downloadAuditFile: vi.fn(),
+    createFileLink: vi.fn(),
+    createAuditFileLink: vi.fn(),
     sendHelpRequest: vi.fn(),
     claimHelpRequest: vi.fn(),
     resolveHelpRequest: vi.fn(),
@@ -310,6 +315,110 @@ describe('internalChat store', () => {
         channel_id: 10,
         before_id: 4,
       });
+    });
+  });
+
+  describe('files', () => {
+    const file = new File(['x'], 'relatorio.pdf', { type: 'application/pdf' });
+    const created = buildMessage({
+      id: 9,
+      sender: { id: ME },
+      content: '',
+      attachments: [{ id: 1, filename: 'relatorio.pdf' }],
+    });
+
+    beforeEach(() => {
+      store.upsertChannel(buildChannel());
+    });
+
+    it('sends the message as a multipart form when it has files', async () => {
+      InternalChatAPI.sendMessageWithFiles.mockResolvedValue({ data: created });
+
+      await store.sendMessage(10, {
+        content: 'segue',
+        urgent: false,
+        mentioned_user_ids: [2],
+        files: [file],
+      });
+
+      const [channelId, form] =
+        InternalChatAPI.sendMessageWithFiles.mock.calls[0];
+      expect(channelId).toBe(10);
+      expect(form).toBeInstanceOf(FormData);
+      expect(form.get('content')).toBe('segue');
+      expect(form.getAll('mentioned_user_ids[]')).toEqual(['2']);
+      expect(form.get('files[]').name).toBe('relatorio.pdf');
+      expect(InternalChatAPI.sendMessage).not.toHaveBeenCalled();
+      expect(store.messagesFor(10)).toEqual([created]);
+      expect(store.channels[10].last_message).toEqual(created);
+    });
+
+    it('reports the upload progress in percent', async () => {
+      InternalChatAPI.sendMessageWithFiles.mockImplementation(
+        async (channelId, form, onUploadProgress) => {
+          onUploadProgress({ loaded: 25, total: 100 });
+          onUploadProgress({ loaded: 1, total: 0 });
+          return { data: created };
+        }
+      );
+      const onProgress = vi.fn();
+
+      await store.sendMessage(
+        10,
+        { content: '', files: [file] },
+        { onProgress }
+      );
+
+      expect(onProgress).toHaveBeenCalledTimes(1);
+      expect(onProgress).toHaveBeenCalledWith(25);
+    });
+
+    it('keeps sending messages without files as JSON', async () => {
+      InternalChatAPI.sendMessage.mockResolvedValue({ data: created });
+
+      await store.sendMessage(10, { content: 'oi', files: [] });
+
+      expect(InternalChatAPI.sendMessage).toHaveBeenCalledWith(10, {
+        content: 'oi',
+      });
+      expect(InternalChatAPI.sendMessageWithFiles).not.toHaveBeenCalled();
+    });
+
+    it('asks for a link to download a file, through the audit endpoint for an auditor', async () => {
+      InternalChatAPI.createFileLink.mockResolvedValue({
+        data: { url: '/f?token=a' },
+      });
+      InternalChatAPI.createAuditFileLink.mockResolvedValue({
+        data: { url: '/f?token=b' },
+      });
+      const message = buildMessage({ id: 9 });
+
+      expect(await store.requestFileLink(message, { id: 4 })).toBe(
+        '/f?token=a'
+      );
+      expect(InternalChatAPI.createFileLink).toHaveBeenCalledWith(10, 9, 4);
+
+      expect(
+        await store.requestFileLink(message, { id: 4 }, { audit: true })
+      ).toBe('/f?token=b');
+      expect(InternalChatAPI.createAuditFileLink).toHaveBeenCalledWith(
+        10,
+        9,
+        4
+      );
+    });
+
+    it('downloads a file through the conversation or through the audit endpoint', async () => {
+      const blob = new Blob(['x']);
+      InternalChatAPI.downloadFile.mockResolvedValue({ data: blob });
+      InternalChatAPI.downloadAuditFile.mockResolvedValue({ data: blob });
+      const message = buildMessage({ id: 9 });
+
+      expect(await store.fetchAttachment(message, { id: 4 })).toBe(blob);
+      expect(InternalChatAPI.downloadFile).toHaveBeenCalledWith(10, 9, 4);
+
+      await store.fetchAttachment(message, { id: 4 }, { audit: true });
+      expect(InternalChatAPI.downloadAuditFile).toHaveBeenCalledWith(10, 9, 4);
     });
   });
 });

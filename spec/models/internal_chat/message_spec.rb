@@ -112,4 +112,65 @@ RSpec.describe InternalChat::Message do
       expect(described_class.past_retention(account)).to contain_exactly(old, recent)
     end
   end
+
+  describe 'files' do
+    def attach(message, name: 'avatar.png', type: 'image/png')
+      message.files.attach(io: Rails.root.join('spec/assets', name).open, filename: name, content_type: type, identify: false)
+    end
+
+    def build_message(content: '')
+      described_class.new(account: account, channel: channel, sender: ana, content: content)
+    end
+
+    it 'lets a message have files and no text' do
+      message = build_message
+      attach(message)
+
+      expect(message).to be_valid
+    end
+
+    it 'still needs text when there are no files' do
+      expect(build_message).not_to be_valid
+    end
+
+    it 'describes the files without a download link' do
+      message = build_message(content: 'segue')
+      attach(message)
+      message.save!
+
+      expect(message.push_event_data[:attachments]).to contain_exactly(
+        { id: message.files.attachments.first.id, filename: 'avatar.png', content_type: 'image/png', byte_size: 27_270, category: 'image' }
+      )
+    end
+
+    it 'accepts any file type, such as an installer' do
+      message = build_message(content: 'segue')
+      attach(message, name: 'contacts.csv', type: 'application/x-msdownload')
+
+      expect(message).to be_valid
+    end
+
+    it 'rejects a file over the size limit, saying the limit' do
+      stub_const('InternalChat::AttachmentRules::MAX_FILE_SIZE', 10.kilobytes)
+      message = build_message(content: 'segue')
+      attach(message)
+
+      expect(message).not_to be_valid
+      expect(message.errors[:files].first).to include('avatar.png', '10 KB')
+    end
+
+    it 'rejects more files than the limit' do
+      message = build_message(content: 'segue')
+      (InternalChat::AttachmentRules::MAX_FILES + 1).times { attach(message) }
+
+      expect(message).not_to be_valid
+    end
+
+    it 'classifies images, audio and other files' do
+      rules = InternalChat::AttachmentRules
+
+      expect([rules.category('image/png'), rules.category('audio/webm'), rules.category('application/pdf'), rules.category('video/mp4')])
+        .to eq(%w[image audio file file])
+    end
+  end
 end

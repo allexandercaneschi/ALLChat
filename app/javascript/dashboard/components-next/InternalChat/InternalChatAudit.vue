@@ -80,6 +80,7 @@ onMounted(async () => {
         :message="message"
         show-sender
         read-only
+        audit
       />
     </div>
     <ul v-else class="flex flex-col flex-1 overflow-y-auto">

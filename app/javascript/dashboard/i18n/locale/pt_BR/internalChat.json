@@ -12,8 +12,9 @@
     "NO_MESSAGE_YET": "Nenhuma mensagem ainda",
     "YOU": "Você",
     "TEAM_ROOM": "Sala do time",
-    "MESSAGE_PLACEHOLDER": "Escreva uma mensagem",
+    "MESSAGE_PLACEHOLDER": "Escreva uma mensagem ({shortcut} envia)",
     "SEND": "Enviar",
+    "RESIZE": "Ajustar a largura do chat interno (duplo clique restaura)",
     "LOAD_OLDER": "Carregar mensagens anteriores",
     "ASK_HELP": "Pedir ajuda",
     "ASK_HELP_TOOLTIP": "Enviar esta mensagem como pedido de ajuda somente para {name}",
@@ -46,6 +47,28 @@
       "TOOLTIP": "Chamar a atenção da pessoa (não pode ser usado em seguida)",
       "FROM_OTHER": "{name} chamou a sua atenção",
       "FROM_ME": "Você chamou a atenção da pessoa"
+    },
+    "ATTACHMENTS": {
+      "ATTACH": "Anexar arquivos",
+      "RECORD": "Gravar mensagem de áudio",
+      "REMOVE": "Remover",
+      "DOWNLOAD": "Baixar",
+      "VIEW": "Ver",
+      "DROP_HERE": "Solte os arquivos aqui para anexar",
+      "UPLOADING": "Enviando… {percent}%",
+      "RECORDING": "Gravando (até {max})",
+      "STOP_RECORDING": "Concluir",
+      "CANCEL_RECORDING": "Descartar gravação",
+      "AUDIO_PREVIEW": "Mensagem de áudio",
+      "FILE_PREVIEW": "{count} arquivo(s)",
+      "ERRORS": {
+        "TOO_MANY": "Você pode anexar até {count} arquivos por mensagem. \"{name}\" não foi adicionado.",
+        "TOO_LARGE": "\"{name}\" é maior que {max}.",
+        "REQUEST_TOO_LARGE": "Os arquivos são grandes demais para enviar. Envie menos arquivos ou arquivos menores.",
+        "MIC_DENIED": "Permita o microfone no navegador para gravar uma mensagem de áudio.",
+        "MIC_UNAVAILABLE": "Não foi possível usar o microfone.",
+        "LOAD": "Não foi possível carregar o arquivo."
+      }
     },
     "MENTION": {
       "BUTTON": "Mencionar um colega",

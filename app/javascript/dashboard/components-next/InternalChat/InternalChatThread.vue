@@ -11,22 +11,30 @@ import { useI18n } from 'vue-i18n';
 import { useDebounceFn } from '@vueuse/core';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useKbd } from 'dashboard/composables/utils/useKbd';
 import {
   CHANNEL_KINDS,
   useInternalChatStore,
 } from 'dashboard/stores/internalChat';
 import Button from 'dashboard/components-next/button/Button.vue';
 import InternalChatMessageBubble from './InternalChatMessageBubble.vue';
+import InternalChatPendingFiles from './InternalChatPendingFiles.vue';
+import InternalChatRecorderBar from './InternalChatRecorderBar.vue';
+import { MAX_FILE_SIZE_LABEL, MAX_FILES, sortFiles } from './attachments';
+import { isRecordingSupported, useVoiceRecorder } from './useVoiceRecorder';
 import { getChannelTitle } from './helpers';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_SEARCH_LENGTH = 2;
 const CLOCK_TICK_MS = 1000;
+const MIN_COMPOSER_ROWS = 2;
+const MAX_COMPOSER_ROWS = 8;
 
 const { t } = useI18n();
 const store = useInternalChatStore();
 const currentUser = useMapGetter('getCurrentUser');
 const agents = useMapGetter('agents/getAgents');
+const sendShortcut = useKbd(['$mod', '+', 'enter']);
 
 const draft = ref('');
 const isUrgent = ref(false);
@@ -35,6 +43,20 @@ const messagesContainer = ref(null);
 const mentions = ref([]);
 const showMentions = ref(false);
 const now = ref(Date.now());
+// The box grows with the lines being written.
+const composerRows = computed(() =>
+  Math.min(
+    MAX_COMPOSER_ROWS,
+    Math.max(MIN_COMPOSER_ROWS, draft.value.split('\n').length)
+  )
+);
+
+// Files waiting to be sent (chosen, pasted, dropped or recorded) and the progress of the upload.
+const pendingFiles = ref([]);
+const uploadProgress = ref(null);
+const fileInput = ref(null);
+// Counts dragenter/dragleave pairs, because they also fire for every child element.
+const dragDepth = ref(0);
 
 const isSearching = ref(false);
 const query = ref('');
@@ -51,9 +73,6 @@ const canPost = computed(() => channel.value.can_post !== false);
 const canAskForHelp = computed(
   () => channel.value.kind !== CHANNEL_KINDS.COMPANY_ROOM
 );
-const canSend = computed(
-  () => canPost.value && draft.value.trim() && !isSending.value
-);
 const mentionCandidates = computed(() =>
   agents.value.filter(agent => agent.id !== currentUser.value.id)
 );
@@ -68,20 +87,123 @@ const scrollToBottom = async () => {
   if (container) container.scrollTop = container.scrollHeight;
 };
 
+const errorText = (error, fallback) => {
+  if (error.response?.data?.error) return error.response.data.error;
+  // The proxy in front of the server refused a request body that is too large.
+  if (error.response?.status === 413) {
+    return t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.REQUEST_TOO_LARGE');
+  }
+  return fallback;
+};
+
 const run = async (action, errorMessage = t('INTERNAL_CHAT.ERRORS.SEND')) => {
   isSending.value = true;
   try {
     await action();
     return true;
   } catch (error) {
-    useAlert(error.response?.data?.error || errorMessage);
+    useAlert(errorText(error, errorMessage));
     return false;
   } finally {
     isSending.value = false;
+    uploadProgress.value = null;
+  }
+};
+
+// Adds files to the message. What cannot be sent is explained instead of silently dropped.
+const addFiles = files => {
+  const { accepted, rejected } = sortFiles(files, pendingFiles.value.length);
+  pendingFiles.value = [...pendingFiles.value, ...accepted];
+  if (!rejected.length) return;
+  const params = { max: MAX_FILE_SIZE_LABEL, count: MAX_FILES };
+  const reasonText = {
+    TOO_MANY: name =>
+      t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.TOO_MANY', { ...params, name }),
+    TOO_LARGE: name =>
+      t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.TOO_LARGE', { ...params, name }),
+  };
+  useAlert(
+    rejected.map(({ reason, name }) => reasonText[reason](name)).join(' ')
+  );
+};
+
+const hasFiles = computed(() => pendingFiles.value.length > 0);
+const isDraggingFiles = computed(() => dragDepth.value > 0 && canPost.value);
+const voiceRecorder = useVoiceRecorder({
+  onFinish: file => addFiles([file]),
+});
+const isRecording = computed(() => voiceRecorder.isRecording.value);
+const canRecord = isRecordingSupported();
+const canSend = computed(
+  () =>
+    canPost.value &&
+    (draft.value.trim() || hasFiles.value) &&
+    !isSending.value &&
+    !isRecording.value
+);
+// A help request is only text.
+const canSendHelpRequest = computed(
+  () => canSend.value && draft.value.trim() && !hasFiles.value
+);
+const removeFile = file => {
+  pendingFiles.value = pendingFiles.value.filter(item => item !== file);
+};
+
+const openFilePicker = () => fileInput.value?.click();
+
+const onFilesPicked = event => {
+  addFiles(Array.from(event.target.files || []));
+  // Lets the same file be chosen again after it was removed.
+  event.target.value = '';
+};
+
+const onPaste = event => {
+  const files = Array.from(event.clipboardData?.files || []);
+  if (!files.length) return;
+  event.preventDefault();
+  addFiles(files);
+};
+
+const dragHasFiles = event =>
+  Array.from(event.dataTransfer?.types || []).includes('Files');
+
+const onDragEnter = event => {
+  if (dragHasFiles(event)) dragDepth.value += 1;
+};
+
+const onDragOver = event => {
+  // Without this the browser would open the dropped file in the tab, replacing the app.
+  if (dragHasFiles(event)) event.preventDefault();
+};
+
+const onDragLeave = event => {
+  if (dragHasFiles(event)) dragDepth.value = Math.max(0, dragDepth.value - 1);
+};
+
+const onDrop = event => {
+  if (!dragHasFiles(event)) return;
+  event.preventDefault();
+  dragDepth.value = 0;
+  if (canPost.value && !isSending.value && !isRecording.value) {
+    addFiles(Array.from(event.dataTransfer.files));
+  }
+};
+
+const startRecording = async () => {
+  try {
+    await voiceRecorder.start();
+  } catch (error) {
+    const denied = ['NotAllowedError', 'SecurityError'].includes(error.name);
+    useAlert(
+      denied
+        ? t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.MIC_DENIED')
+        : t('INTERNAL_CHAT.ATTACHMENTS.ERRORS.MIC_UNAVAILABLE')
+    );
   }
 };
 
 const resetComposer = () => {
+  pendingFiles.value = [];
   draft.value = '';
   isUrgent.value = false;
   mentions.value = [];
@@ -97,18 +219,27 @@ const mentionedIds = () =>
 const sendMessage = async () => {
   if (!canSend.value) return;
   const sent = await run(() =>
-    store.sendMessage(channel.value.id, {
-      content: draft.value.trim(),
-      urgent: isDirect.value && isUrgent.value,
-      mentioned_user_ids: mentionedIds(),
-    })
+    store.sendMessage(
+      channel.value.id,
+      {
+        content: draft.value.trim(),
+        urgent: isDirect.value && isUrgent.value,
+        mentioned_user_ids: mentionedIds(),
+        files: pendingFiles.value,
+      },
+      {
+        onProgress: percent => {
+          uploadProgress.value = percent;
+        },
+      }
+    )
   );
   if (sent) resetComposer();
 };
 
 // To the one person of this direct chat, or to the whole team in a team room.
 const askForHelp = async () => {
-  if (!canSend.value) return;
+  if (!canSendHelpRequest.value) return;
   const audience = isDirect.value
     ? { recipientId: channel.value.user.id }
     : { teamId: channel.value.team.id };
@@ -145,9 +276,13 @@ const addMention = agent => {
 const loadOlder = () =>
   store.fetchMessages(channel.value.id, messages.value[0]?.id);
 
+// Enter breaks the line; Ctrl+Enter (Cmd+Enter on a Mac) sends.
 const onKeydown = event => {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  const isSendKey = event.key === 'Enter' && (event.ctrlKey || event.metaKey);
+  if (!isSendKey || event.isComposing) return;
   event.preventDefault();
+  // The page has its own Ctrl+Enter shortcuts, which must not run for this box.
+  event.stopPropagation();
   sendMessage();
 };
 
@@ -201,6 +336,7 @@ watch(
   () => channel.value.id,
   id => {
     store.viewingChannelId = id;
+    voiceRecorder.cancel();
     resetComposer();
     isSearching.value = false;
   }
@@ -272,7 +408,23 @@ watch(query, debouncedSearch);
       </ul>
     </div>
 
-    <template v-else>
+    <div
+      v-else
+      class="relative flex flex-col flex-1 min-h-0"
+      data-testid="drop-zone"
+      @dragenter="onDragEnter"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
+    >
+      <div
+        v-if="isDraggingFiles"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 m-2 text-sm font-medium border-2 border-dashed rounded-xl pointer-events-none border-n-brand bg-n-solid-1/90 text-n-blue-text"
+        data-testid="drop-overlay"
+      >
+        <span class="i-lucide-upload-cloud size-8" />
+        {{ $t('INTERNAL_CHAT.ATTACHMENTS.DROP_HERE') }}
+      </div>
       <div
         ref="messagesContainer"
         class="flex flex-col flex-1 gap-3 p-4 overflow-y-auto"
@@ -332,12 +484,29 @@ watch(query, debouncedSearch);
             {{ $t('INTERNAL_CHAT.MENTION.NOTIFIES') }}
           </li>
         </ul>
+        <InternalChatPendingFiles
+          v-if="hasFiles || uploadProgress !== null"
+          :files="pendingFiles"
+          :progress="uploadProgress"
+          :disabled="isSending"
+          @remove="removeFile"
+        />
+        <InternalChatRecorderBar
+          v-if="isRecording"
+          :seconds="voiceRecorder.seconds.value"
+          @stop="voiceRecorder.stop"
+          @cancel="voiceRecorder.cancel"
+        />
         <textarea
+          v-else
           v-model="draft"
-          rows="2"
-          class="w-full !mb-0 text-sm resize-none"
-          :placeholder="$t('INTERNAL_CHAT.MESSAGE_PLACEHOLDER')"
+          :rows="composerRows"
+          class="w-full !h-auto !mb-0 text-sm resize-none"
+          :placeholder="
+            $t('INTERNAL_CHAT.MESSAGE_PLACEHOLDER', { shortcut: sendShortcut })
+          "
           @keydown="onKeydown"
+          @paste="onPaste"
         />
         <div class="flex flex-wrap items-center gap-1">
           <Button
@@ -348,6 +517,39 @@ watch(query, debouncedSearch);
             xs
             icon="i-lucide-at-sign"
             @click="showMentions = !showMentions"
+          />
+          <input
+            ref="fileInput"
+            type="file"
+            multiple
+            class="hidden"
+            data-testid="file-input"
+            @change="onFilesPicked"
+          />
+          <Button
+            v-tooltip.top="$t('INTERNAL_CHAT.ATTACHMENTS.ATTACH')"
+            data-testid="attach-button"
+            ghost
+            slate
+            xs
+            icon="i-lucide-paperclip"
+            :aria-label="$t('INTERNAL_CHAT.ATTACHMENTS.ATTACH')"
+            :disabled="isSending || isRecording"
+            @click="openFilePicker"
+          />
+          <Button
+            v-if="canRecord"
+            v-tooltip.top="$t('INTERNAL_CHAT.ATTACHMENTS.RECORD')"
+            data-testid="record-button"
+            ghost
+            slate
+            xs
+            icon="i-lucide-mic"
+            :aria-label="$t('INTERNAL_CHAT.ATTACHMENTS.RECORD')"
+            :disabled="
+              isSending || isRecording || pendingFiles.length >= MAX_FILES
+            "
+            @click="startRecording"
           />
           <Button
             v-if="isDirect"
@@ -396,10 +598,11 @@ watch(query, debouncedSearch);
                 ? $t('INTERNAL_CHAT.ASK_HELP')
                 : $t('INTERNAL_CHAT.HELP.ASK_TEAM')
             "
-            :disabled="!canSend"
+            :disabled="!canSendHelpRequest"
             @click="askForHelp"
           />
           <Button
+            v-tooltip.top="sendShortcut"
             solid
             blue
             sm
@@ -412,6 +615,6 @@ watch(query, debouncedSearch);
           />
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>

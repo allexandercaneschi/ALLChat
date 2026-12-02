@@ -30,6 +30,8 @@
 # - help_request: asks for help. Addressed to ONE person in a direct channel or to the whole team in a
 #   team room. Whoever knows how to help claims it (first one wins) and the request can then be resolved.
 # - nudge: "call attention" button. Direct channels only, with a cooldown between uses.
+# A text message can carry files (images, voice messages, documents) stored with Active Storage. The
+# limits are in InternalChat::AttachmentRules. A message with files may have no text.
 class InternalChat::Message < ApplicationRecord
   belongs_to :account
   belongs_to :channel, class_name: 'InternalChat::Channel'
@@ -38,9 +40,13 @@ class InternalChat::Message < ApplicationRecord
   belongs_to :claimed_by, class_name: 'User', optional: true
   belongs_to :conversation, optional: true
 
+  has_many_attached :files
+
   enum kind: { text: 0, help_request: 1, nudge: 2 }
 
-  validates :content, presence: true, length: { maximum: InternalChat::MAX_MESSAGE_LENGTH }, unless: :nudge?
+  validates :content, presence: true, unless: -> { nudge? || files.attached? }
+  validates :content, length: { maximum: InternalChat::MAX_MESSAGE_LENGTH }, unless: :nudge?
+  validate :acceptable_files
   validate :sender_belongs_to_channel
   validate :help_request_has_a_valid_audience
   validate :direct_only_features
@@ -82,13 +88,43 @@ class InternalChat::Message < ApplicationRecord
       recipient_id: recipient_id,
       conversation_id: conversation_id,
       claimed_by: claimed_by&.push_event_data,
+      attachments: attachments_data,
       claimed_at: claimed_at&.to_i,
       resolved_at: resolved_at&.to_i,
       created_at: created_at.to_i
     }
   end
 
+  # Only metadata: the file itself is downloaded through the authenticated `files` endpoint.
+  def attachments_data
+    files.attachments.map do |attachment|
+      blob = attachment.blob
+      {
+        id: attachment.id,
+        filename: blob.filename.to_s,
+        content_type: blob.content_type,
+        byte_size: blob.byte_size,
+        category: InternalChat::AttachmentRules.category(blob.content_type)
+      }
+    end
+  end
+
   private
+
+  def acceptable_files
+    attachments = files.attachments
+    max_files = InternalChat::AttachmentRules::MAX_FILES
+    errors.add(:files, I18n.t('internal_chat.errors.too_many_files', count: max_files)) if attachments.size > max_files
+    attachments.each { |attachment| validate_file(attachment.blob) }
+  end
+
+  def validate_file(blob)
+    max_size = InternalChat::AttachmentRules::MAX_FILE_SIZE
+    return unless blob.byte_size > max_size
+
+    max = ActiveSupport::NumberHelper.number_to_human_size(max_size)
+    errors.add(:files, I18n.t('internal_chat.errors.file_too_large', filename: blob.filename.to_s, max: max))
+  end
 
   def sender_belongs_to_channel
     errors.add(:sender, 'is not part of the channel') if channel && !channel.member?(sender)

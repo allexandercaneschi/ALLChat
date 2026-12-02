@@ -8,7 +8,7 @@ class Api::V1::Accounts::InternalSearchController < Api::V1::Accounts::BaseContr
     authorize InternalChat::Channel, :index?
     messages = scoped_messages.where('internal_chat_messages.content ILIKE ?', "%#{InternalChat::Message.sanitize_sql_like(query)}%")
     messages = messages.where(id: ...params[:before_id].to_i) if params[:before_id].present?
-    page = messages.includes(:sender, :claimed_by).order(id: :desc).limit(PAGE_SIZE + 1).to_a
+    page = messages.includes(:sender, :claimed_by, files_attachments: :blob).order(id: :desc).limit(PAGE_SIZE + 1).to_a
     render json: { payload: page.first(PAGE_SIZE).map(&:push_event_data), meta: { has_more: page.size > PAGE_SIZE } }
   end
 

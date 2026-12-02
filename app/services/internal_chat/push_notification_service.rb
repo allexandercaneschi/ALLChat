@@ -67,7 +67,15 @@ class InternalChat::PushNotificationService < Notification::PushNotificationServ
 
   def build_payload
     name = message.sender&.name.to_s
-    Payload.new(@recipient, message.account, PUSH_TYPE, I18n.t(title_key, name: name), message.content.truncate(BODY_LENGTH), fcm_push_data)
+    Payload.new(@recipient, message.account, PUSH_TYPE, I18n.t(title_key, name: name), body, fcm_push_data)
+  end
+
+  # A message with only files has no text: the push says what came instead.
+  def body
+    return message.content.truncate(BODY_LENGTH) if message.content.present? || !message.files.attached?
+
+    categories = message.files.attachments.map { |attachment| InternalChat::AttachmentRules.category(attachment.blob.content_type) }
+    I18n.t(categories.all?('audio') ? 'internal_chat.push.audio' : 'internal_chat.push.attachment')
   end
 
   def fcm_push_data

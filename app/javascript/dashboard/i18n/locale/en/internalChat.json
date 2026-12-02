@@ -12,8 +12,9 @@
     "NO_MESSAGE_YET": "No messages yet",
     "YOU": "You",
     "TEAM_ROOM": "Team room",
-    "MESSAGE_PLACEHOLDER": "Write a message",
+    "MESSAGE_PLACEHOLDER": "Write a message ({shortcut} to send)",
     "SEND": "Send",
+    "RESIZE": "Resize the internal chat (double click to restore)",
     "LOAD_OLDER": "Load older messages",
     "ASK_HELP": "Ask for help",
     "ASK_HELP_TOOLTIP": "Send this message as a help request to {name} only",
@@ -46,6 +47,28 @@
       "TOOLTIP": "Call their attention (can't be used again right away)",
       "FROM_OTHER": "{name} called your attention",
       "FROM_ME": "You called their attention"
+    },
+    "ATTACHMENTS": {
+      "ATTACH": "Attach files",
+      "RECORD": "Record a voice message",
+      "REMOVE": "Remove",
+      "DOWNLOAD": "Download",
+      "VIEW": "View",
+      "DROP_HERE": "Drop the files here to attach them",
+      "UPLOADING": "Sending… {percent}%",
+      "RECORDING": "Recording (up to {max})",
+      "STOP_RECORDING": "Done",
+      "CANCEL_RECORDING": "Discard recording",
+      "AUDIO_PREVIEW": "Voice message",
+      "FILE_PREVIEW": "{count} file(s)",
+      "ERRORS": {
+        "TOO_MANY": "You can attach up to {count} files per message. \"{name}\" was not added.",
+        "TOO_LARGE": "\"{name}\" is larger than {max}.",
+        "REQUEST_TOO_LARGE": "The files are too large to send. Send fewer or smaller files.",
+        "MIC_DENIED": "Allow the microphone in the browser to record a voice message.",
+        "MIC_UNAVAILABLE": "Could not use the microphone.",
+        "LOAD": "Could not load the file."
+      }
     },
     "MENTION": {
       "BUTTON": "Mention a colleague",

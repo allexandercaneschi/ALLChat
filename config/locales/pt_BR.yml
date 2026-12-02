@@ -294,10 +294,15 @@ pt_BR:
       help_request_team: '%{name} pediu ajuda ao time'
       nudge: '%{name} está chamando a sua atenção'
       mention: '%{name} mencionou você'
+      attachment: 'Anexo'
+      audio: 'Mensagem de áudio'
     errors:
       nudge_too_soon: 'Você poderá chamar a atenção de novo em %{seconds} segundos'
       already_claimed: 'Alguém já assumiu este pedido de ajuda'
       not_a_help_request: 'Esta mensagem não é um pedido de ajuda'
+      too_many_files: 'Você pode enviar até %{count} arquivos por mensagem'
+      file_too_large: '"%{filename}" é maior que %{max}'
+      file_not_found: 'Arquivo não encontrado'
   conversations:
     requests:
       already_pending: 'Já existe uma solicitação pendente para esta conversa'

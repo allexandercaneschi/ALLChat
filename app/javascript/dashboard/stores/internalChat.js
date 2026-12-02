@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import InternalChatAPI from 'dashboard/api/internalChat';
+import { buildMessageForm } from 'dashboard/components-next/InternalChat/attachments';
 
 // ALLChat: internal team chat. Channels and messages are kept in sync by the
 // `internal_chat.message.created` and `internal_chat.message.updated` websocket events.
@@ -138,10 +139,51 @@ export const useInternalChatStore = defineStore('internalChat', {
       await InternalChatAPI.markRead(channelId);
     },
 
-    // payload: { content, urgent, mentioned_user_ids }
-    async sendMessage(channelId, payload) {
-      const { data } = await InternalChatAPI.sendMessage(channelId, payload);
+    // payload: { content, urgent, mentioned_user_ids, files }. With files the request is a multipart form
+    // and onProgress receives the upload progress from 0 to 100.
+    async sendMessage(channelId, payload, { onProgress } = {}) {
+      const { files = [], ...fields } = payload;
+      const { data } = files.length
+        ? await InternalChatAPI.sendMessageWithFiles(
+            channelId,
+            buildMessageForm({ ...fields, files }),
+            event => {
+              if (onProgress && event.total) {
+                onProgress(Math.round((event.loaded * 100) / event.total));
+              }
+            }
+          )
+        : await InternalChatAPI.sendMessage(channelId, fields);
       this.registerMessage(data);
+    },
+
+    // Short-lived link to download the file of a message to the disk. Auditors ask through the audit
+    // endpoint, which logs it.
+    async requestFileLink(message, attachment, { audit = false } = {}) {
+      const create = audit
+        ? InternalChatAPI.createAuditFileLink
+        : InternalChatAPI.createFileLink;
+      const { data } = await create.call(
+        InternalChatAPI,
+        message.channel_id,
+        message.id,
+        attachment.id
+      );
+      return data.url;
+    },
+
+    // The file of a message as a Blob. Auditors read through the audit endpoint, which logs each download.
+    async fetchAttachment(message, attachment, { audit = false } = {}) {
+      const download = audit
+        ? InternalChatAPI.downloadAuditFile
+        : InternalChatAPI.downloadFile;
+      const { data } = await download.call(
+        InternalChatAPI,
+        message.channel_id,
+        message.id,
+        attachment.id
+      );
+      return data;
     },
 
     // The server refuses a second nudge too soon: the button waits for `retry_after` seconds.

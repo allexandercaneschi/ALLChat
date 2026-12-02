@@ -53,4 +53,29 @@ RSpec.describe Retention::PurgeExpiredJob do
       expect(Conversation.exists?(other_conversation.id)).to be(true)
     end
   end
+
+  describe 'files of the internal messages' do
+    def message_with_file(date)
+      message = channel.messages.new(account: account, sender: ana, content: '', created_at: date)
+      message.files.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png', identify: false)
+      message.save!
+      message
+    end
+
+    let!(:expired_with_file) { message_with_file(400.days.ago) }
+
+    before do
+      message_with_file(30.days.ago)
+      account.update!(settings: account.settings.merge('retention_cleanup_enabled' => true))
+    end
+
+    it 'removes the files of the expired messages and keeps the others' do
+      expired_blob = expired_with_file.files.attachments.first.blob
+
+      perform_enqueued_jobs { described_class.perform_now }
+
+      expect(ActiveStorage::Blob.exists?(expired_blob.id)).to be(false)
+      expect(ActiveStorage::Attachment.where(record_type: 'InternalChat::Message').count).to eq(1)
+    end
+  end
 end

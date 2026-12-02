@@ -65,7 +65,7 @@ class Api::V1::Accounts::InternalChannelsController < Api::V1::Accounts::BaseCon
 
   def last_messages_by_channel(channels)
     latest_ids = InternalChat::Message.where(channel_id: channels.map(&:id)).group(:channel_id).select('MAX(id)')
-    InternalChat::Message.where(id: latest_ids).includes(:sender).index_by(&:channel_id)
+    InternalChat::Message.where(id: latest_ids).includes(:sender, files_attachments: :blob).index_by(&:channel_id)
   end
 
   def channel_json(channel, channels)

@@ -28,6 +28,30 @@ class InternalChatAPI extends ApiClient {
     return axios.post(`${this.url}/channels/${channelId}/messages`, payload);
   }
 
+  // Message with files: `form` is a FormData (see buildMessageForm) and `onUploadProgress` receives the axios
+  // progress event.
+  sendMessageWithFiles(channelId, form, onUploadProgress) {
+    return axios.post(`${this.url}/channels/${channelId}/messages`, form, {
+      onUploadProgress,
+    });
+  }
+
+  // The file as a Blob. The download goes through the API (it checks who is asking), not a public link.
+  downloadFile(channelId, messageId, fileId) {
+    return axios.get(
+      `${this.url}/channels/${channelId}/messages/${messageId}/files/${fileId}`,
+      { responseType: 'blob' }
+    );
+  }
+
+  // Short-lived link ({ url }) for the browser to download the file straight to the disk. Used for the
+  // download of any file: going through a Blob keeps the whole file in memory.
+  createFileLink(channelId, messageId, fileId) {
+    return axios.post(
+      `${this.url}/channels/${channelId}/messages/${messageId}/files/${fileId}/link`
+    );
+  }
+
   // params: recipient_id (one person) or team_id (the whole team), plus content and conversation_id
   sendHelpRequest(params) {
     return axios.post(`${this.url}/help_requests`, params);
@@ -65,6 +89,21 @@ class InternalChatAPI extends ApiClient {
 
   getAuditMessages(channelId, params = {}) {
     return axios.get(`${this.url}/audit/${channelId}`, { params });
+  }
+
+  // Same as createFileLink for an auditor; each link is written to the audit log.
+  createAuditFileLink(channelId, messageId, fileId) {
+    return axios.post(
+      `${this.url}/audit/${channelId}/messages/${messageId}/files/${fileId}/link`
+    );
+  }
+
+  // Each file an auditor opens is written to the audit log.
+  downloadAuditFile(channelId, messageId, fileId) {
+    return axios.get(
+      `${this.url}/audit/${channelId}/messages/${messageId}/files/${fileId}`,
+      { responseType: 'blob' }
+    );
   }
 }
 

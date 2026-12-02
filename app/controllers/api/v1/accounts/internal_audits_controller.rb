@@ -19,7 +19,7 @@ class Api::V1::Accounts::InternalAuditsController < Api::V1::Accounts::BaseContr
   private
 
   def messages_page(channel)
-    messages = channel.messages.includes(:sender, :claimed_by).order(id: :desc).limit(PAGE_SIZE + 1)
+    messages = channel.messages.includes(:sender, :claimed_by, files_attachments: :blob).order(id: :desc).limit(PAGE_SIZE + 1)
     messages = messages.where(id: ...params[:before_id].to_i) if params[:before_id].present?
     page = messages.to_a
     { payload: page.first(PAGE_SIZE).reverse.map(&:push_event_data), meta: { has_more: page.size > PAGE_SIZE } }
