@@ -157,6 +157,21 @@ export const useInternalChatStore = defineStore('internalChat', {
       this.registerMessage(data);
     },
 
+    // Short-lived link to download the file of a message to the disk. Auditors ask through the audit
+    // endpoint, which logs it.
+    async requestFileLink(message, attachment, { audit = false } = {}) {
+      const create = audit
+        ? InternalChatAPI.createAuditFileLink
+        : InternalChatAPI.createFileLink;
+      const { data } = await create.call(
+        InternalChatAPI,
+        message.channel_id,
+        message.id,
+        attachment.id
+      );
+      return data.url;
+    },
+
     // The file of a message as a Blob. Auditors read through the audit endpoint, which logs each download.
     async fetchAttachment(message, attachment, { audit = false } = {}) {
       const download = audit

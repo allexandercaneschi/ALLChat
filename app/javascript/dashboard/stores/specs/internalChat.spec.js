@@ -12,6 +12,8 @@ vi.mock('dashboard/api/internalChat', () => ({
     sendMessageWithFiles: vi.fn(),
     downloadFile: vi.fn(),
     downloadAuditFile: vi.fn(),
+    createFileLink: vi.fn(),
+    createAuditFileLink: vi.fn(),
     sendHelpRequest: vi.fn(),
     claimHelpRequest: vi.fn(),
     resolveHelpRequest: vi.fn(),
@@ -380,6 +382,30 @@ describe('internalChat store', () => {
         content: 'oi',
       });
       expect(InternalChatAPI.sendMessageWithFiles).not.toHaveBeenCalled();
+    });
+
+    it('asks for a link to download a file, through the audit endpoint for an auditor', async () => {
+      InternalChatAPI.createFileLink.mockResolvedValue({
+        data: { url: '/f?token=a' },
+      });
+      InternalChatAPI.createAuditFileLink.mockResolvedValue({
+        data: { url: '/f?token=b' },
+      });
+      const message = buildMessage({ id: 9 });
+
+      expect(await store.requestFileLink(message, { id: 4 })).toBe(
+        '/f?token=a'
+      );
+      expect(InternalChatAPI.createFileLink).toHaveBeenCalledWith(10, 9, 4);
+
+      expect(
+        await store.requestFileLink(message, { id: 4 }, { audit: true })
+      ).toBe('/f?token=b');
+      expect(InternalChatAPI.createAuditFileLink).toHaveBeenCalledWith(
+        10,
+        9,
+        4
+      );
     });
 
     it('downloads a file through the conversation or through the audit endpoint', async () => {

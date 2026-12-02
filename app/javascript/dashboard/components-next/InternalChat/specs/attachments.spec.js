@@ -1,5 +1,7 @@
 import {
   MAX_FILES,
+  PREVIEW_MAX_SIZE,
+  canPreview,
   MAX_FILE_SIZE,
   buildMessageForm,
   categoryOfType,
@@ -23,6 +25,19 @@ describe('attachments helpers', () => {
       expect(categoryOfType('application/pdf')).toBe('file');
       expect(categoryOfType('video/mp4')).toBe('file');
       expect(categoryOfType('')).toBe('file');
+    });
+  });
+
+  describe('canPreview', () => {
+    it('previews images and audio up to the preview size, nothing else', () => {
+      expect(canPreview({ category: 'image', byte_size: 1000 })).toBe(true);
+      expect(
+        canPreview({ category: 'audio', byte_size: PREVIEW_MAX_SIZE })
+      ).toBe(true);
+      expect(
+        canPreview({ category: 'image', byte_size: PREVIEW_MAX_SIZE + 1 })
+      ).toBe(false);
+      expect(canPreview({ category: 'file', byte_size: 10 })).toBe(false);
     });
   });
 

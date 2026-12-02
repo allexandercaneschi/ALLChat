@@ -411,6 +411,62 @@ RSpec.describe 'Internal chat messages API', type: :request do
       expect(response.headers['Content-Disposition']).to start_with('attachment')
     end
 
+    describe 'direct download link' do
+      def link_for(file, user)
+        post "#{path}/#{message.id}/files/#{file.id}/link", headers: user.create_new_auth_token, as: :json
+      end
+
+      it 'gives a link that downloads the file with no login, always as a download' do
+        link_for(image, bruno)
+
+        expect(response).to have_http_status(:success)
+        url = response.parsed_body['url']
+        expect(url).to start_with('/api/v1/internal_chat/files?token=')
+
+        get url
+
+        expect(response).to have_http_status(:success)
+        expect(response.headers['Content-Disposition']).to start_with('attachment')
+        expect(response.headers['Cache-Control']).to include('no-store')
+        expect(response.body.b).to eq(Rails.root.join('spec/assets/avatar.png').binread)
+      end
+
+      it 'does not give the link to anyone outside the conversation' do
+        [carla, administrator].each do |outsider|
+          link_for(image, outsider)
+
+          expect(response).to have_http_status(:unauthorized)
+        end
+      end
+
+      it 'requires a login to ask for the link' do
+        post "#{path}/#{message.id}/files/#{image.id}/link", as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+
+      it 'does not give a link to a file of another message' do
+        other = InternalChat::Messages::CreateService.new(
+          channel: channel, sender: bruno, files: [Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png')]
+        ).perform
+
+        post "#{path}/#{message.id}/files/#{other.files.attachments.first.id}/link", headers: ana.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it 'stops working after a minute and does not take an altered link' do
+        link_for(image, bruno)
+        url = response.parsed_body['url']
+
+        get "#{url}x"
+        expect(response).to have_http_status(:not_found)
+
+        travel_to(2.minutes.from_now) { get url }
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     it 'does not send the file to anyone else, not even an administrator' do
       [carla, administrator].each do |outsider|
         download(image, outsider)

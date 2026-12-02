@@ -76,6 +76,26 @@ RSpec.describe 'Internal chat audit API', type: :request do
       expect(InternalChat::AuditLog.last).to have_attributes(auditor_id: administrator.id, channel_id: direct.id, action: 'read_file')
     end
 
+    it 'gives an administrator a link to download the file, and records it' do
+      expect do
+        post "#{file_path}/link", headers: administrator.create_new_auth_token, as: :json
+      end.to change(InternalChat::AuditLog, :count).by(1)
+
+      expect(InternalChat::AuditLog.last).to have_attributes(auditor_id: administrator.id, channel_id: direct.id, action: 'read_file')
+
+      expect { get response.parsed_body['url'] }.not_to change(InternalChat::AuditLog, :count)
+      expect(response).to have_http_status(:success)
+      expect(response.headers['Content-Disposition']).to start_with('attachment')
+    end
+
+    it 'does not give the link to an agent or to a supervisor outside the teams' do
+      [agent, supervisor].each do |user|
+        expect { post "#{file_path}/link", headers: user.create_new_auth_token, as: :json }.not_to change(InternalChat::AuditLog, :count)
+
+        expect(response).to have_http_status(:not_found).or have_http_status(:unauthorized)
+      end
+    end
+
     it 'does not send the file to a supervisor outside the teams of the conversation' do
       expect { get file_path, headers: supervisor.create_new_auth_token }.not_to change(InternalChat::AuditLog, :count)
 

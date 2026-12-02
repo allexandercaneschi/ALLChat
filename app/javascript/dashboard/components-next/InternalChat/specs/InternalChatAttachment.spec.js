@@ -9,6 +9,8 @@ vi.mock('dashboard/api/internalChat', () => ({
   default: {
     downloadFile: vi.fn(),
     downloadAuditFile: vi.fn(),
+    createFileLink: vi.fn(),
+    createAuditFileLink: vi.fn(),
   },
 }));
 
@@ -66,6 +68,12 @@ describe('InternalChatAttachment', () => {
     InternalChatAPI.downloadAuditFile.mockResolvedValue({
       data: new Blob(['conteudo']),
     });
+    InternalChatAPI.createFileLink.mockResolvedValue({
+      data: { url: '/api/v1/internal_chat/files?token=abc' },
+    });
+    InternalChatAPI.createAuditFileLink.mockResolvedValue({
+      data: { url: '/api/v1/internal_chat/files?token=audit' },
+    });
   });
 
   it('shows an image preview loaded through the API', async () => {
@@ -90,19 +98,54 @@ describe('InternalChatAttachment', () => {
 
     expect(wrapper.text()).toContain('relatorio.pdf');
     expect(wrapper.text()).toContain('3.0 MB');
-    expect(InternalChatAPI.downloadFile).not.toHaveBeenCalled();
+    expect(InternalChatAPI.createFileLink).not.toHaveBeenCalled();
 
+    const clicked = {};
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(function recordClick() {
+        clicked.href = this.getAttribute('href');
+        clicked.filename = this.download;
+      });
     await wrapper
       .find('button[data-icon="i-lucide-download"]')
       .trigger('click');
     await flushPromises();
 
-    expect(InternalChatAPI.downloadFile).toHaveBeenCalledWith(10, 7, 5);
+    // The file goes straight to the disk through the link, never through a Blob in memory.
+    expect(InternalChatAPI.createFileLink).toHaveBeenCalledWith(10, 7, 5);
+    expect(InternalChatAPI.downloadFile).not.toHaveBeenCalled();
     expect(click).toHaveBeenCalledTimes(1);
+    expect(clicked.href).toBe('/api/v1/internal_chat/files?token=abc');
+    expect(clicked.filename).toBe('relatorio.pdf');
     click.mockRestore();
+  });
+
+  it('shows a big image or audio as a download card instead of loading it', async () => {
+    const wrapper = createAttachment({
+      attachment: { ...image, byte_size: 200 * 1024 * 1024 },
+    });
+    await flushPromises();
+
+    expect(InternalChatAPI.downloadFile).not.toHaveBeenCalled();
+    expect(wrapper.find('img').exists()).toBe(false);
+    expect(wrapper.find('button[data-icon="i-lucide-download"]').exists()).toBe(
+      true
+    );
+  });
+
+  it('tells when the download link could not be created', async () => {
+    InternalChatAPI.createFileLink.mockRejectedValue(new Error('403'));
+    const wrapper = createAttachment({ attachment: pdf });
+
+    await wrapper
+      .find('button[data-icon="i-lucide-download"]')
+      .trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'INTERNAL_CHAT.ATTACHMENTS.ERRORS.LOAD'
+    );
   });
 
   it('does not download the same file twice while it is cached', async () => {
@@ -135,6 +178,26 @@ describe('InternalChatAttachment', () => {
   });
 
   describe('in audit mode', () => {
+    it('downloads a file through the audit link', async () => {
+      const wrapper = createAttachment({ attachment: pdf, audit: true });
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => {});
+
+      await wrapper
+        .find('button[data-icon="i-lucide-download"]')
+        .trigger('click');
+      await flushPromises();
+
+      expect(InternalChatAPI.createAuditFileLink).toHaveBeenCalledWith(
+        10,
+        7,
+        5
+      );
+      expect(InternalChatAPI.createFileLink).not.toHaveBeenCalled();
+      click.mockRestore();
+    });
+
     it('loads nothing until the auditor asks, and uses the audit endpoint', async () => {
       const wrapper = createAttachment({ attachment: image, audit: true });
       await flushPromises();

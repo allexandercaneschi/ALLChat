@@ -2,7 +2,8 @@ import { onBeforeUnmount, ref } from 'vue';
 import { useInternalChatStore } from 'dashboard/stores/internalChat';
 
 // ALLChat: loads the file of a message through the API (which checks who is asking) and exposes it as a
-// temporary object URL for the image, the audio player and the download.
+// temporary object URL for the image and the audio player. The download of a file does not go through
+// memory: see `download`.
 const CACHE_LIMIT = 30;
 // Recent files, so scrolling back and forth does not download them again. Auditors never use it: each
 // time an auditor opens a file it must reach the server, which writes it to the audit log.
@@ -47,15 +48,25 @@ export const useAttachmentFile = ({ message, attachment, audit = false }) => {
     return url.value;
   };
 
+  // Downloads the file straight to the disk: the server gives a short-lived link and the browser saves it
+  // as it arrives, so the file never has to fit in memory.
   const download = async () => {
-    const href = await load();
-    if (!href) return;
-    const link = document.createElement('a');
-    link.href = href;
-    link.download = attachment.filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
+    if (isLoading.value) return;
+    isLoading.value = true;
+    hasError.value = false;
+    try {
+      const href = await store.requestFileLink(message, attachment, { audit });
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = attachment.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } catch {
+      hasError.value = true;
+    } finally {
+      isLoading.value = false;
+    }
   };
 
   onBeforeUnmount(() => {

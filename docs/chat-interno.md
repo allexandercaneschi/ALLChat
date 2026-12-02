@@ -101,10 +101,12 @@ agora) e consultar `inbox.out_of_office?`. A decisão fica em `InternalChat::Pus
   para membros do time. A leitura de conversas de outros só existe pela auditoria (abaixo).
 - **API** (`/api/v1/accounts/:id/internal_chat/...`): `channels` (GET/POST), `channels/:id/read`,
   `channels/:id/messages` (GET/POST, com `urgent`, `mentioned_user_ids`, `kind: nudge` e `files[]`),
-  `channels/:id/messages/:id/files/:file_id` (GET, baixa um anexo),
+  `channels/:id/messages/:id/files/:file_id` (GET, entrega o anexo para exibir imagem e áudio) e
+  `channels/:id/messages/:id/files/:file_id/link` (POST, devolve um link curto para baixar o arquivo),
   `channels/:id/messages/:id/claim` e `/resolve`, `help_requests` (POST, `recipient_id` **ou** `team_id`),
   `search` (`q`, `channel_id` opcional) e `audit` (GET lista, GET `audit/:id`,
-  GET `audit/:id/messages/:message_id/files/:file_id`).
+  GET `audit/:id/messages/:message_id/files/:file_id` e POST `.../files/:file_id/link`), e
+  `GET /api/v1/internal_chat/files?token=...` (baixa o arquivo com o link curto).
 - **Tempo real**: eventos `internal_chat.message.created` e `internal_chat.message.updated`, enviados só aos
   `pubsub_token`s dos membros do canal.
 - **Push**: `InternalChat::PushNotificationService` herda de `Notification::PushNotificationService`. A preferência
@@ -197,11 +199,19 @@ tratado como qualquer arquivo. Erros voltam como 422 (`error`, `message`, `attri
   de repassar). Também precisa de espaço em disco para o `tmp` do Rails durante o envio e para o armazenamento. Se o
   limite do proxy for menor, o servidor responde 413 e o front mostra "arquivos grandes demais". Pode ser necessário
   reduzir `MAX_FILE_SIZE` se a infraestrutura não aguentar 10 GB.
-- **Download em fluxo:** o arquivo é enviado em partes (`send_blob_stream`, `ActionController::Live`), sem carregar tudo
-  na memória do servidor. Por isso o download fica em controllers próprios (`InternalMessageFilesController` e
-  `InternalAuditFilesController`). Cada download ocupa uma thread do Puma durante a transferência.
-- **Navegador:** o arquivo baixado passa pela memória do navegador (blob) antes de salvar; arquivos de vários GB (acima de ~2 GB é comum o navegador falhar ao montar o blob) podem
-  pesar em computadores com pouca memória. Um download direto sem blob exigiria um link assinado de curta duração.
+- **Download direto para o disco (arquivos grandes):** o botão de baixar não carrega o arquivo na memória do
+  navegador. A tela pede um **link curto** (`POST .../files/:file_id/link`, que checa a permissão da conversa e, na
+  auditoria, grava `read_file`) e o navegador baixa esse link, salvando no disco à medida que chega
+  (`InternalChat::FileLink`, `InternalChatFileDownloadsController`). O link vale **1 minuto**, serve para um único
+  arquivo, vem sempre como download e **não carrega a sessão**: quem o tiver nesse minuto baixa aquele arquivo. Não
+  aparece na tela nem é guardado. Por isso o download de 10 GB funciona; o limite passa a ser o disco e a rede.
+- **Em fluxo no servidor:** o arquivo é enviado em partes (`send_blob_stream`, `ActionController::Live`), sem carregar
+  tudo na memória. Por isso os downloads ficam em controllers próprios (`InternalMessageFilesController`,
+  `InternalAuditFilesController` e o de links). Cada download ocupa uma thread do Puma durante a transferência.
+- **Imagem e áudio na conversa** continuam sendo carregados na memória do navegador para mostrar a miniatura e o
+  player. Acima de **50 MB** (`PREVIEW_MAX_SIZE`) viram um cartão com botão de baixar, como qualquer arquivo.
+- **Proxy:** o link de download também passa pelo nginx; `proxy_buffering off` na rota evita que ele guarde o arquivo
+  inteiro antes de entregar.
 - Safari: grava em MP4/AAC e toca WebM só nas versões recentes; áudio gravado no Chrome pode não tocar em Safari antigo.
 - Armazenamento: usa o serviço de ActiveStorage já configurado da instalação (disco ou S3).
 

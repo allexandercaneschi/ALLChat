@@ -48,6 +48,9 @@ Rails.application.routes.draw do
   get '/api', to: 'api#index'
   namespace :api, defaults: { format: 'json' } do
     namespace :v1 do
+      # ALLChat: download of an internal chat file with a short-lived link (InternalChat::FileLink)
+      get 'internal_chat/files', to: 'internal_chat_file_downloads#show', as: :internal_chat_file_download
+
       # ----------------------------------
       # start of account scoped api routes
       resources :accounts, only: [:create, :show, :update] do
@@ -238,12 +241,14 @@ Rails.application.routes.draw do
               post :claim, on: :member
               post :resolve, on: :member
               get 'files/:file_id', to: 'internal_message_files#show', on: :member, as: :download
+              post 'files/:file_id/link', to: 'internal_message_file_links#create', on: :member, as: :download_link
             end
           end
           resources :internal_help_requests, path: 'internal_chat/help_requests', only: [:create]
           resource :internal_search, path: 'internal_chat/search', only: [:show], controller: 'internal_search'
           resources :internal_audits, path: 'internal_chat/audit', only: [:index, :show] do
             get 'messages/:message_id/files/:file_id', to: 'internal_audit_files#show', on: :member, as: :download
+            post 'messages/:message_id/files/:file_id/link', to: 'internal_audit_file_links#create', on: :member, as: :download_link
           end
           resources :internal_rooms, path: 'internal_chat/rooms', only: [:index, :update]
 

@@ -3,6 +3,9 @@
 // Any file type is accepted (installers, archives...): only images and audio are shown, the rest is downloaded.
 export const MAX_FILES = 50;
 export const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024;
+// Images and audio up to this size are shown in the conversation (they are loaded in the browser memory);
+// bigger ones are a card with a download, like any other file.
+export const PREVIEW_MAX_SIZE = 50 * 1024 * 1024;
 // A voice recording stops by itself at this length (about 3 MB in Opus).
 export const MAX_RECORDING_SECONDS = 600;
 
@@ -35,6 +38,11 @@ export const categoryOfType = type => {
   if (AUDIO_TYPES.includes(bare)) return ATTACHMENT_CATEGORIES.AUDIO;
   return ATTACHMENT_CATEGORIES.FILE;
 };
+
+export const canPreview = attachment =>
+  [ATTACHMENT_CATEGORIES.IMAGE, ATTACHMENT_CATEGORIES.AUDIO].includes(
+    attachment.category
+  ) && attachment.byte_size <= PREVIEW_MAX_SIZE;
 
 export const formatFileSize = bytes => {
   if (bytes < 1024) return `${bytes} B`;

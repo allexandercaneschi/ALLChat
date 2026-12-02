@@ -2,7 +2,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { useIntersectionObserver } from '@vueuse/core';
 import Button from 'dashboard/components-next/button/Button.vue';
-import { ATTACHMENT_CATEGORIES, formatFileSize } from './attachments';
+import {
+  ATTACHMENT_CATEGORIES,
+  canPreview,
+  formatFileSize,
+} from './attachments';
 import { useAttachmentFile } from './useAttachmentFile';
 
 // ALLChat: a file of an internal message. Images and voice messages are loaded when they come into view
@@ -21,13 +25,16 @@ const { url, isLoading, hasError, load, download } = useAttachmentFile({
   audit: props.audit,
 });
 
+// Big images and audio are a card with a download, not a preview.
+const isMedia = computed(() => canPreview(props.attachment));
 const isImage = computed(
-  () => props.attachment.category === ATTACHMENT_CATEGORIES.IMAGE
+  () =>
+    isMedia.value && props.attachment.category === ATTACHMENT_CATEGORIES.IMAGE
 );
 const isAudio = computed(
-  () => props.attachment.category === ATTACHMENT_CATEGORIES.AUDIO
+  () =>
+    isMedia.value && props.attachment.category === ATTACHMENT_CATEGORIES.AUDIO
 );
-const isMedia = computed(() => isImage.value || isAudio.value);
 const showsPreview = computed(() => isMedia.value && !!url.value);
 const icon = computed(() => {
   if (isImage.value) return 'i-lucide-image';

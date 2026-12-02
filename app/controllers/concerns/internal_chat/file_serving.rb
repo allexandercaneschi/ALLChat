@@ -1,5 +1,6 @@
 # ALLChat: sends an attachment of an internal chat message. The caller authorizes the request first
-# (conversation members through the message policy, auditors through the audit policy).
+# (conversation members through the message policy, auditors through the audit policy, or a short-lived
+# link issued after one of those).
 #
 # The file is sent by the application, not through a public Active Storage link, so every download
 # goes through an authorization check. It is streamed in chunks (installers can be gigabytes), which
@@ -9,16 +10,22 @@
 module InternalChat::FileServing
   extend ActiveSupport::Concern
   include ActiveStorage::Streaming
+  include InternalChat::FileLookup
 
   private
 
   def send_message_file(message)
-    attachment = message.files.attachments.find { |item| item.id == params[:file_id].to_i }
-    return render json: { error: I18n.t('internal_chat.errors.file_not_found') }, status: :not_found if attachment.blank?
+    attachment = find_message_attachment(message)
+    return render_file_not_found if attachment.blank?
 
+    send_attachment(attachment)
+  end
+
+  # `download: true` never shows the file inline, even an image.
+  def send_attachment(attachment, download: false)
     blob = attachment.blob
     inline = InternalChat::AttachmentRules::INLINE_CATEGORIES.include?(InternalChat::AttachmentRules.category(blob.content_type))
     response.headers['Cache-Control'] = 'private, no-store'
-    send_blob_stream blob, disposition: inline ? 'inline' : 'attachment'
+    send_blob_stream blob, disposition: inline && !download ? 'inline' : 'attachment'
   end
 end
