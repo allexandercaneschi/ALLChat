@@ -119,12 +119,11 @@ class InternalChat::Message < ApplicationRecord
   end
 
   def validate_file(blob)
-    rules = InternalChat::AttachmentRules
-    filename = blob.filename.to_s
-    if blob.byte_size > rules::MAX_FILE_SIZE
-      max = ActiveSupport::NumberHelper.number_to_human_size(rules::MAX_FILE_SIZE)
-      errors.add(:files, I18n.t('internal_chat.errors.file_too_large', filename: filename, max: max))
-    end
+    max_size = InternalChat::AttachmentRules::MAX_FILE_SIZE
+    return unless blob.byte_size > max_size
+
+    max = ActiveSupport::NumberHelper.number_to_human_size(max_size)
+    errors.add(:files, I18n.t('internal_chat.errors.file_too_large', filename: blob.filename.to_s, max: max))
   end
 
   def sender_belongs_to_channel
