@@ -10,11 +10,11 @@ module RailsSecurityBackports
     Rails.gem_version < FIXED_IN
   end
 
-  # GHSA-8474-xrp6-wh69: safe_constantize compiled a Regexp from the constant name, and Action Cable
-  # passes it the channel name sent by any client of /cable.
+  # GHSA-8474-xrp6-wh69
   # Copy of https://github.com/rails/rails/commit/210ac22d446c8e2625b091e79256806b836eee20
   module SafeConstantize
-    def safe_constantize(camel_cased_word)
+    # Kept as written upstream, so the complexity limits do not apply.
+    def safe_constantize(camel_cased_word) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
       constantize(camel_cased_word)
     rescue NameError => e
       raise if e.name && !(camel_cased_word.to_s.split('::').include?(e.name.to_s) ||
@@ -26,8 +26,7 @@ module RailsSecurityBackports
     end
   end
 
-  # GHSA-rwvh-fw6r-pwvp: closing a full streaming buffer could block forever, holding web server
-  # threads (internal chat downloads and Active Storage proxy routes stream this way).
+  # GHSA-rwvh-fw6r-pwvp
   # Same changes as https://github.com/rails/rails/commit/27ad18ed5900dee28ba20e9c6fc718ff751fa215
   module LiveBuffer
     def write(string)
@@ -59,9 +58,8 @@ module RailsSecurityBackports
     end
   end
 
-  # GHSA-f3w6-w445-fwh9 and GHSA-v924-7rp8-4mxh are not reachable in the ALLChat image: images are
-  # processed by libvips, there are no previewers and ffmpeg is not installed, so these analyzers
-  # never run a tool. Unregistering them keeps it that way if the image or the configuration changes.
+  # GHSA-f3w6-w445-fwh9 and GHSA-v924-7rp8-4mxh: ALLChat processes images with libvips, so the
+  # analyzers that rely on ImageMagick and ffmpeg are not registered.
   UNUSED_ANALYZERS = %w[
     ActiveStorage::Analyzer::ImageAnalyzer::ImageMagick
     ActiveStorage::Analyzer::VideoAnalyzer

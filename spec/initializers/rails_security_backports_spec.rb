@@ -84,12 +84,14 @@ RSpec.describe RailsSecurityBackports do
 
     it 'releases a reader waiting for content when the client goes away' do
       stream
-      reader = in_thread { stream.each { |_chunk| nil } }
+      chunks = []
+      reader = in_thread { stream.each { |chunk| chunks << chunk } }
       Timeout.timeout(5) { Thread.pass until reader.status == 'sleep' }
 
       stream.abort
 
       expect(reader.join(5)).to be_present
+      expect(chunks).to be_empty
     end
 
     it 'discards late writes silently when disconnects are ignored' do
