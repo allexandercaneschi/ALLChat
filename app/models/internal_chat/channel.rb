@@ -26,9 +26,9 @@ class InternalChat::Channel < ApplicationRecord
   has_many :messages, class_name: 'InternalChat::Message', dependent: :destroy_async
 
   # company_room: the single room of the account, with every user of the account as member.
-  enum kind: { direct: 0, team_room: 1, company_room: 2 }
+  enum :kind, { direct: 0, team_room: 1, company_room: 2 }
   # Who can send messages in a room. Direct conversations always are everyone.
-  enum posting_policy: { everyone: 0, admins_only: 1, admins_and_supervisors: 2 }, _prefix: :posting
+  enum :posting_policy, { everyone: 0, admins_only: 1, admins_and_supervisors: 2 }, prefix: :posting
 
   validates :direct_key, presence: true, if: :direct?
   validates :team, presence: true, if: :team_room?

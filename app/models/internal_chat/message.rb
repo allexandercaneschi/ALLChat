@@ -42,7 +42,7 @@ class InternalChat::Message < ApplicationRecord
 
   has_many_attached :files
 
-  enum kind: { text: 0, help_request: 1, nudge: 2 }
+  enum :kind, { text: 0, help_request: 1, nudge: 2 }
 
   validates :content, presence: true, unless: -> { nudge? || files.attached? }
   validates :content, length: { maximum: InternalChat::MAX_MESSAGE_LENGTH }, unless: :nudge?

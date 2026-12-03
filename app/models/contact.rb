@@ -72,7 +72,7 @@ class Contact < ApplicationRecord
   include ContactCompanyAssociation
   include GoogleContactChangeTracking
 
-  enum contact_type: { visitor: 0, lead: 1, customer: 2 }
+  enum :contact_type, { visitor: 0, lead: 1, customer: 2 }
 
   scope :order_on_last_activity_at, lambda { |direction|
     order(

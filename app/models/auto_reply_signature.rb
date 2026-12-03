@@ -31,8 +31,8 @@ class AutoReplySignature < ApplicationRecord
   belongs_to :account
   belongs_to :contact
 
-  enum verdict: { auto_reply: 0, human: 1 }
-  enum source: { rule: 0, ai: 1, agent: 2 }
+  enum :verdict, { auto_reply: 0, human: 1 }
+  enum :source, { rule: 0, ai: 1, agent: 2 }
 
   validates :fingerprint, presence: true, uniqueness: { scope: :contact_id }
 
