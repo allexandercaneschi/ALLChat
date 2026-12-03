@@ -34,8 +34,8 @@ class ConversationRequest < ApplicationRecord
   belongs_to :requester, class_name: 'User'
   belongs_to :target, class_name: 'User'
 
-  enum request_type: { transfer: 0, participation: 1 }
-  enum status: { pending: 0, accepted: 1, declined: 2, expired: 3, cancelled: 4 }
+  enum :request_type, { transfer: 0, participation: 1 }
+  enum :status, { pending: 0, accepted: 1, declined: 2, expired: 3, cancelled: 4 }
 
   validates :expires_at, presence: true
   validate :target_differs_from_requester, on: :create

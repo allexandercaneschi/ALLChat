@@ -43,7 +43,7 @@ class BroadcastMessage < ApplicationRecord
   belongs_to :inbox
   belongs_to :team, optional: true
 
-  enum schedule_kind: { once: 0, yearly_fixed: 1, yearly_weekday: 2, birthday: 3 }
+  enum :schedule_kind, { once: 0, yearly_fixed: 1, yearly_weekday: 2, birthday: 3 }
 
   validates :name, :content, presence: true
   validates :send_time, format: { with: SEND_TIME_FORMAT }

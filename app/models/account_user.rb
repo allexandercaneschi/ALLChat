@@ -31,13 +31,13 @@ class AccountUser < ApplicationRecord
   belongs_to :user
   belongs_to :inviter, class_name: 'User', optional: true
 
-  enum role: { agent: 0, administrator: 1 }
+  enum :role, { agent: 0, administrator: 1 }
 
   # ALLChat: a supervisor is an agent with reports, contacts import/export and
   # knowledge base access (same permission names as Enterprise custom roles),
   # plus assignment and reply powers over other agents' conversations.
   SUPERVISOR_PERMISSIONS = %w[conversation_manage contact_manage report_manage knowledge_base_manage].freeze
-  enum availability: { online: 0, offline: 1, busy: 2 }
+  enum :availability, { online: 0, offline: 1, busy: 2 }
 
   accepts_nested_attributes_for :account
 
