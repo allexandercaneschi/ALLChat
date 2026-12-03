@@ -33,6 +33,10 @@ const isInternalChatOpen = computed(
   () => uiSettings.value.is_internal_chat_open
 );
 
+const unreadLabel = computed(() =>
+  internalChatStore.totalUnread > 99 ? '99+' : internalChatStore.totalUnread
+);
+
 const handleConversationSidebarToggle = () => {
   updateUISettings({
     is_contact_sidebar_open: !isContactSidebarOpen.value,
@@ -108,11 +112,20 @@ useKeyboardEvents(keyboardEvents);
         icon="i-lucide-messages-square"
         @click="handleInternalChatToggle"
       />
+      <!-- ALLChat: big and blinking, so the agent notices a new team message. It sits on the inner side so the ping never leaves the screen. -->
       <span
         v-if="internalChatStore.totalUnread"
-        class="absolute flex items-center justify-center h-4 px-1 text-xs font-medium text-white rounded-full pointer-events-none -top-1 -end-1 min-w-4 bg-n-ruby-9"
+        data-testid="internal-chat-unread"
+        class="absolute flex pointer-events-none -top-3.5 -start-4"
       >
-        {{ internalChatStore.totalUnread }}
+        <span
+          class="absolute inset-0 rounded-full animate-ping motion-reduce:hidden bg-n-ruby-9"
+        />
+        <span
+          class="relative flex items-center justify-center h-6 px-1.5 text-sm font-bold text-white rounded-full shadow-md min-w-6 bg-n-ruby-9 ring-2 ring-n-solid-2"
+        >
+          {{ unreadLabel }}
+        </span>
       </span>
     </div>
   </ButtonGroup>
