@@ -58,7 +58,20 @@
       "RESOLVE_AFTER_MINUTES_HINT": "If the contact does not answer in this time, the conversation is resolved without a closing message.",
       "SEND_EMAIL": "Also send by e-mail to contacts that have one",
       "SUBJECT": "E-mail subject",
-      "ACTIVE": "Schedule active"
+      "ACTIVE": "Schedule active",
+      "CHIP": {
+        "BUTTON": "Chip: fix or change tone",
+        "WORKING": "Chip is writing...",
+        "FIX_SPELLING_GRAMMAR": "Fix spelling and grammar",
+        "PROFESSIONAL": "Professional tone",
+        "FRIENDLY": "Friendly tone",
+        "CASUAL": "Casual tone",
+        "CONFIDENT": "Confident tone",
+        "STRAIGHTFORWARD": "Straightforward tone",
+        "UNDO": "Undo",
+        "ERROR": "Chip could not answer right now. Try again in a moment.",
+        "LOST_VARIABLES": "Chip changed {variables} in the text. The message was not replaced; try again."
+      }
     }
   }
 }

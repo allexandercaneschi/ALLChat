@@ -1,10 +1,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { OnClickOutside } from '@vueuse/components';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
+import { useCaptain } from 'dashboard/composables/useCaptain';
+import TasksAPI from 'dashboard/api/captain/tasks';
 
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
@@ -17,6 +22,7 @@ import {
   WEEKS_OF_MONTH,
   emptyBroadcastForm,
 } from './broadcastSchedule';
+import { CHIP_REWRITE_OPERATIONS, lostVariables } from './chipRewrite';
 
 const props = defineProps({
   // 'send' is the quick send of one list, 'schedule' creates or edits an agenda item.
@@ -106,8 +112,60 @@ const insertVariable = variable => {
   form.content = `${form.content}${variable}`;
 };
 
+// Chip (the editor's AI) can fix or change the tone of the message here too.
+const { captainTasksEnabled } = useCaptain();
+const isChipMenuOpen = ref(false);
+const isChipWorking = ref(false);
+const contentBeforeChip = ref(null);
+const chipMenuItems = computed(() =>
+  CHIP_REWRITE_OPERATIONS.map(operation => ({
+    label: t(`BROADCAST_MESSAGES.FORM.CHIP.${operation.toUpperCase()}`),
+    value: operation,
+    action: 'chip',
+  }))
+);
+
+const rewriteWithChip = async ({ value: operation }) => {
+  isChipMenuOpen.value = false;
+  const original = form.content;
+  if (!original.trim() || isChipWorking.value) return;
+  isChipWorking.value = true;
+  try {
+    const { data } = await TasksAPI.rewrite({ content: original, operation });
+    const rewritten = (data?.message || '').trim();
+    const lost = lostVariables(original, rewritten);
+    if (!rewritten) {
+      useAlert(t('BROADCAST_MESSAGES.FORM.CHIP.ERROR'));
+    } else if (lost.length) {
+      useAlert(
+        t('BROADCAST_MESSAGES.FORM.CHIP.LOST_VARIABLES', {
+          variables: lost.join(', '),
+        })
+      );
+    } else if (form.content === original) {
+      // Only replace when nobody typed while Chip was writing.
+      contentBeforeChip.value = original;
+      form.content = rewritten;
+    }
+  } catch (error) {
+    useAlert(
+      error.response?.data?.error || t('BROADCAST_MESSAGES.FORM.CHIP.ERROR')
+    );
+  } finally {
+    isChipWorking.value = false;
+  }
+};
+
+const undoChip = () => {
+  if (contentBeforeChip.value === null) return;
+  form.content = contentBeforeChip.value;
+  contentBeforeChip.value = null;
+};
+
 const open = (initial = null) => {
   Object.assign(form, emptyBroadcastForm(), initial || {});
+  contentBeforeChip.value = null;
+  isChipMenuOpen.value = false;
   dialogRef.value?.open();
 };
 
@@ -235,7 +293,7 @@ defineExpose({ open, close });
           v-model="form.content"
           :label="t('BROADCAST_MESSAGES.FORM.CONTENT')"
           :max-length="4000"
-          :disabled="isLoading"
+          :disabled="isLoading || isChipWorking"
           auto-height
           min-height="8rem"
         />
@@ -250,6 +308,7 @@ defineExpose({ open, close });
             variant="link"
             color="slate"
             size="xs"
+            type="button"
             @click="insertVariable(NAME_VARIABLE)"
           />
           <Button
@@ -262,7 +321,45 @@ defineExpose({ open, close });
             variant="link"
             color="slate"
             size="xs"
+            type="button"
             @click="insertVariable(COMPANY_VARIABLE)"
+          />
+          <OnClickOutside
+            v-if="captainTasksEnabled"
+            class="relative"
+            @trigger="isChipMenuOpen = false"
+          >
+            <Button
+              :label="
+                isChipWorking
+                  ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
+                  : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
+              "
+              icon="i-lucide-sparkles"
+              variant="link"
+              color="blue"
+              size="xs"
+              :is-loading="isChipWorking"
+              :disabled="isLoading || isChipWorking || !form.content.trim()"
+              type="button"
+              @click="isChipMenuOpen = !isChipMenuOpen"
+            />
+            <DropdownMenu
+              v-if="isChipMenuOpen"
+              :menu-items="chipMenuItems"
+              class="mb-1 bottom-full start-0 w-60 z-50"
+              @action="rewriteWithChip"
+            />
+          </OnClickOutside>
+          <Button
+            v-if="contentBeforeChip !== null && !isChipWorking"
+            :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
+            icon="i-lucide-undo-2"
+            variant="link"
+            color="slate"
+            size="xs"
+            type="button"
+            @click="undoChip"
           />
         </div>
       </div>

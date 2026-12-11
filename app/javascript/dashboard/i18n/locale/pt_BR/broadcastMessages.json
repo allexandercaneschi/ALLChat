@@ -58,7 +58,20 @@
       "RESOLVE_AFTER_MINUTES_HINT": "Se o contato não responder nesse prazo, a conversa é finalizada sem mensagem de encerramento.",
       "SEND_EMAIL": "Enviar também por e-mail para quem tiver e-mail",
       "SUBJECT": "Assunto do e-mail",
-      "ACTIVE": "Agendamento ativo"
+      "ACTIVE": "Agendamento ativo",
+      "CHIP": {
+        "BUTTON": "Chip: corrigir ou mudar o tom",
+        "WORKING": "A Chip está escrevendo...",
+        "FIX_SPELLING_GRAMMAR": "Corrigir gramática e ortografia",
+        "PROFESSIONAL": "Tom profissional",
+        "FRIENDLY": "Tom amigável",
+        "CASUAL": "Tom casual",
+        "CONFIDENT": "Tom confiante",
+        "STRAIGHTFORWARD": "Tom direto",
+        "UNDO": "Desfazer",
+        "ERROR": "A Chip não conseguiu responder agora. Tente de novo em instantes.",
+        "LOST_VARIABLES": "A Chip alterou {variables} no texto. A mensagem não foi trocada; tente de novo."
+      }
     }
   }
 }
