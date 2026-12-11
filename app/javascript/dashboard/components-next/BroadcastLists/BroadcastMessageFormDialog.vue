@@ -9,11 +9,11 @@ import TasksAPI from 'dashboard/api/captain/tasks';
 
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
-import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import CopilotMenuBar from 'dashboard/components/widgets/WootWriter/CopilotMenuBar.vue';
 import {
   COMPANY_VARIABLE,
   NAME_VARIABLE,
@@ -117,13 +117,6 @@ const { captainTasksEnabled } = useCaptain();
 const isChipMenuOpen = ref(false);
 const isChipWorking = ref(false);
 const contentBeforeChip = ref(null);
-const chipMenuItems = computed(() =>
-  CHIP_REWRITE_OPERATIONS.map(operation => ({
-    label: t(`BROADCAST_MESSAGES.FORM.CHIP.${operation.toUpperCase()}`),
-    value: operation,
-    action: 'chip',
-  }))
-);
 
 // Always clickable, so the button reads as a button; with no text it says what to do.
 const toggleChipMenu = () => {
@@ -134,9 +127,11 @@ const toggleChipMenu = () => {
   isChipMenuOpen.value = !isChipMenuOpen.value;
 };
 
-const rewriteWithChip = async ({ value: operation }) => {
+// Same menu as the reply box; only the rewrite actions apply here (no conversation to read).
+const rewriteWithChip = async operation => {
   isChipMenuOpen.value = false;
   const original = form.content;
+  if (!CHIP_REWRITE_OPERATIONS.includes(operation)) return;
   if (!original.trim() || isChipWorking.value) return;
   isChipWorking.value = true;
   try {
@@ -348,25 +343,30 @@ defineExpose({ open, close });
             />
             <OnClickOutside class="relative" @trigger="isChipMenuOpen = false">
               <Button
-                :label="
+                ghost
+                sm
+                icon="i-ph-sparkle-fill"
+                :title="
                   isChipWorking
                     ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
                     : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
                 "
-                icon="i-lucide-sparkles"
-                variant="faded"
-                color="blue"
-                size="sm"
                 :is-loading="isChipWorking"
                 :disabled="isLoading || isChipWorking"
+                :class="
+                  isChipMenuOpen
+                    ? 'text-n-violet-9 bg-n-violet-3'
+                    : 'text-n-violet-9 hover:enabled:!bg-n-violet-3'
+                "
                 type="button"
                 @click="toggleChipMenu"
               />
-              <DropdownMenu
+              <CopilotMenuBar
                 v-if="isChipMenuOpen"
-                :menu-items="chipMenuItems"
-                class="mt-1 top-full end-0 w-60 z-50"
-                @action="rewriteWithChip"
+                rewrite-only
+                has-content
+                class="ltr:right-0 rtl:left-0 bottom-full mb-2"
+                @execute-copilot-action="rewriteWithChip"
               />
             </OnClickOutside>
           </div>

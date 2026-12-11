@@ -29,6 +29,11 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  // ALLChat: the broadcast dialog has no conversation, so only the rewrite actions apply.
+  rewriteOnly: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['executeCopilotAction']);
@@ -119,6 +124,7 @@ const menuItems = computed(() => {
 
 const generalMenuItems = computed(() => {
   const items = [];
+  if (props.rewriteOnly) return items;
   if (props.conversationId && replyMode.value === REPLY_EDITOR_MODES.REPLY) {
     items.push({
       label: t('INTEGRATION_SETTINGS.OPEN_AI.REPLY_OPTIONS.SUGGESTION'),
@@ -246,9 +252,15 @@ const handleSubMenuItemClick = (parentItem, subItem) => {
       </div>
     </div>
 
-    <div v-if="menuItems.length > 0" class="h-px w-full bg-n-strong" />
+    <div
+      v-if="menuItems.length > 0 && generalMenuItems.length > 0"
+      class="h-px w-full bg-n-strong"
+    />
 
-    <div class="flex flex-col items-start gap-3">
+    <div
+      v-if="generalMenuItems.length > 0"
+      class="flex flex-col items-start gap-3"
+    >
       <Button
         v-for="(item, index) in generalMenuItems"
         :key="index"
