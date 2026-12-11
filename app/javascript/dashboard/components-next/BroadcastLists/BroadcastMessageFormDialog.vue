@@ -125,6 +125,15 @@ const chipMenuItems = computed(() =>
   }))
 );
 
+// Always clickable, so the button reads as a button; with no text it says what to do.
+const toggleChipMenu = () => {
+  if (!form.content.trim()) {
+    useAlert(t('BROADCAST_MESSAGES.FORM.CHIP.EMPTY'));
+    return;
+  }
+  isChipMenuOpen.value = !isChipMenuOpen.value;
+};
+
 const rewriteWithChip = async ({ value: operation }) => {
   isChipMenuOpen.value = false;
   const original = form.content;
@@ -297,70 +306,70 @@ defineExpose({ open, close });
           auto-height
           min-height="8rem"
         />
-        <div class="flex flex-wrap gap-3">
-          <Button
-            :label="
-              t('BROADCAST_MESSAGES.FORM.INSERT_NAME', {
-                variable: NAME_VARIABLE,
-              })
-            "
-            icon="i-lucide-user"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="insertVariable(NAME_VARIABLE)"
-          />
-          <Button
-            :label="
-              t('BROADCAST_MESSAGES.FORM.INSERT_COMPANY', {
-                variable: COMPANY_VARIABLE,
-              })
-            "
-            icon="i-lucide-building-2"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="insertVariable(COMPANY_VARIABLE)"
-          />
-          <OnClickOutside
-            v-if="captainTasksEnabled"
-            class="relative"
-            @trigger="isChipMenuOpen = false"
-          >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-3">
             <Button
               :label="
-                isChipWorking
-                  ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
-                  : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
+                t('BROADCAST_MESSAGES.FORM.INSERT_NAME', {
+                  variable: NAME_VARIABLE,
+                })
               "
-              icon="i-lucide-sparkles"
+              icon="i-lucide-user"
               variant="link"
-              color="blue"
+              color="slate"
               size="xs"
-              :is-loading="isChipWorking"
-              :disabled="isLoading || isChipWorking || !form.content.trim()"
               type="button"
-              @click="isChipMenuOpen = !isChipMenuOpen"
+              @click="insertVariable(NAME_VARIABLE)"
             />
-            <DropdownMenu
-              v-if="isChipMenuOpen"
-              :menu-items="chipMenuItems"
-              class="mb-1 bottom-full start-0 w-60 z-50"
-              @action="rewriteWithChip"
+            <Button
+              :label="
+                t('BROADCAST_MESSAGES.FORM.INSERT_COMPANY', {
+                  variable: COMPANY_VARIABLE,
+                })
+              "
+              icon="i-lucide-building-2"
+              variant="link"
+              color="slate"
+              size="xs"
+              type="button"
+              @click="insertVariable(COMPANY_VARIABLE)"
             />
-          </OnClickOutside>
-          <Button
-            v-if="contentBeforeChip !== null && !isChipWorking"
-            :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
-            icon="i-lucide-undo-2"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="undoChip"
-          />
+          </div>
+          <div v-if="captainTasksEnabled" class="flex items-center gap-2">
+            <Button
+              v-if="contentBeforeChip !== null && !isChipWorking"
+              :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
+              icon="i-lucide-undo-2"
+              variant="ghost"
+              color="slate"
+              size="sm"
+              type="button"
+              @click="undoChip"
+            />
+            <OnClickOutside class="relative" @trigger="isChipMenuOpen = false">
+              <Button
+                :label="
+                  isChipWorking
+                    ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
+                    : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
+                "
+                icon="i-lucide-sparkles"
+                variant="faded"
+                color="blue"
+                size="sm"
+                :is-loading="isChipWorking"
+                :disabled="isLoading || isChipWorking"
+                type="button"
+                @click="toggleChipMenu"
+              />
+              <DropdownMenu
+                v-if="isChipMenuOpen"
+                :menu-items="chipMenuItems"
+                class="mt-1 top-full end-0 w-60 z-50"
+                @action="rewriteWithChip"
+              />
+            </OnClickOutside>
+          </div>
         </div>
       </div>
       <Input

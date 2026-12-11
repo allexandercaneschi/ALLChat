@@ -68,6 +68,7 @@
         "CASUAL": "Casual tone",
         "CONFIDENT": "Confident tone",
         "STRAIGHTFORWARD": "Straightforward tone",
+        "EMPTY": "Write the message first; Chip fixes or changes the tone of what is written.",
         "UNDO": "Undo",
         "ERROR": "Chip could not answer right now. Try again in a moment.",
         "LOST_VARIABLES": "Chip changed {variables} in the text. The message was not replaced; try again."

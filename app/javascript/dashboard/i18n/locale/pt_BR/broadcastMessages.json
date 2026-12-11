@@ -68,6 +68,7 @@
         "CASUAL": "Tom casual",
         "CONFIDENT": "Tom confiante",
         "STRAIGHTFORWARD": "Tom direto",
+        "EMPTY": "Escreva a mensagem primeiro; a Chip corrige ou muda o tom do que estiver escrito.",
         "UNDO": "Desfazer",
         "ERROR": "A Chip não conseguiu responder agora. Tente de novo em instantes.",
         "LOST_VARIABLES": "A Chip alterou {variables} no texto. A mensagem não foi trocada; tente de novo."
