@@ -9,11 +9,11 @@ import TasksAPI from 'dashboard/api/captain/tasks';
 
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
-import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import CopilotMenuBar from 'dashboard/components/widgets/WootWriter/CopilotMenuBar.vue';
 import {
   COMPANY_VARIABLE,
   NAME_VARIABLE,
@@ -117,17 +117,21 @@ const { captainTasksEnabled } = useCaptain();
 const isChipMenuOpen = ref(false);
 const isChipWorking = ref(false);
 const contentBeforeChip = ref(null);
-const chipMenuItems = computed(() =>
-  CHIP_REWRITE_OPERATIONS.map(operation => ({
-    label: t(`BROADCAST_MESSAGES.FORM.CHIP.${operation.toUpperCase()}`),
-    value: operation,
-    action: 'chip',
-  }))
-);
 
-const rewriteWithChip = async ({ value: operation }) => {
+// Always clickable, so the button reads as a button; with no text it says what to do.
+const toggleChipMenu = () => {
+  if (!form.content.trim()) {
+    useAlert(t('BROADCAST_MESSAGES.FORM.CHIP.EMPTY'));
+    return;
+  }
+  isChipMenuOpen.value = !isChipMenuOpen.value;
+};
+
+// Same menu as the reply box; only the rewrite actions apply here (no conversation to read).
+const rewriteWithChip = async operation => {
   isChipMenuOpen.value = false;
   const original = form.content;
+  if (!CHIP_REWRITE_OPERATIONS.includes(operation)) return;
   if (!original.trim() || isChipWorking.value) return;
   isChipWorking.value = true;
   try {
@@ -297,70 +301,75 @@ defineExpose({ open, close });
           auto-height
           min-height="8rem"
         />
-        <div class="flex flex-wrap gap-3">
-          <Button
-            :label="
-              t('BROADCAST_MESSAGES.FORM.INSERT_NAME', {
-                variable: NAME_VARIABLE,
-              })
-            "
-            icon="i-lucide-user"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="insertVariable(NAME_VARIABLE)"
-          />
-          <Button
-            :label="
-              t('BROADCAST_MESSAGES.FORM.INSERT_COMPANY', {
-                variable: COMPANY_VARIABLE,
-              })
-            "
-            icon="i-lucide-building-2"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="insertVariable(COMPANY_VARIABLE)"
-          />
-          <OnClickOutside
-            v-if="captainTasksEnabled"
-            class="relative"
-            @trigger="isChipMenuOpen = false"
-          >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-3">
             <Button
               :label="
-                isChipWorking
-                  ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
-                  : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
+                t('BROADCAST_MESSAGES.FORM.INSERT_NAME', {
+                  variable: NAME_VARIABLE,
+                })
               "
-              icon="i-lucide-sparkles"
+              icon="i-lucide-user"
               variant="link"
-              color="blue"
+              color="slate"
               size="xs"
-              :is-loading="isChipWorking"
-              :disabled="isLoading || isChipWorking || !form.content.trim()"
               type="button"
-              @click="isChipMenuOpen = !isChipMenuOpen"
+              @click="insertVariable(NAME_VARIABLE)"
             />
-            <DropdownMenu
-              v-if="isChipMenuOpen"
-              :menu-items="chipMenuItems"
-              class="mb-1 bottom-full start-0 w-60 z-50"
-              @action="rewriteWithChip"
+            <Button
+              :label="
+                t('BROADCAST_MESSAGES.FORM.INSERT_COMPANY', {
+                  variable: COMPANY_VARIABLE,
+                })
+              "
+              icon="i-lucide-building-2"
+              variant="link"
+              color="slate"
+              size="xs"
+              type="button"
+              @click="insertVariable(COMPANY_VARIABLE)"
             />
-          </OnClickOutside>
-          <Button
-            v-if="contentBeforeChip !== null && !isChipWorking"
-            :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
-            icon="i-lucide-undo-2"
-            variant="link"
-            color="slate"
-            size="xs"
-            type="button"
-            @click="undoChip"
-          />
+          </div>
+          <div v-if="captainTasksEnabled" class="flex items-center gap-2">
+            <Button
+              v-if="contentBeforeChip !== null && !isChipWorking"
+              :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
+              icon="i-lucide-undo-2"
+              variant="ghost"
+              color="slate"
+              size="sm"
+              type="button"
+              @click="undoChip"
+            />
+            <OnClickOutside class="relative" @trigger="isChipMenuOpen = false">
+              <Button
+                ghost
+                sm
+                icon="i-ph-sparkle-fill"
+                :title="
+                  isChipWorking
+                    ? t('BROADCAST_MESSAGES.FORM.CHIP.WORKING')
+                    : t('BROADCAST_MESSAGES.FORM.CHIP.BUTTON')
+                "
+                :is-loading="isChipWorking"
+                :disabled="isLoading || isChipWorking"
+                :class="
+                  isChipMenuOpen
+                    ? 'text-n-violet-9 bg-n-violet-3'
+                    : 'text-n-violet-9 hover:enabled:!bg-n-violet-3'
+                "
+                type="button"
+                @click="toggleChipMenu"
+              />
+              <CopilotMenuBar
+                v-if="isChipMenuOpen"
+                rewrite-only
+                has-content
+                class="ltr:right-0 rtl:left-0 bottom-full mb-2"
+                @execute-copilot-action="rewriteWithChip"
+              />
+            </OnClickOutside>
+          </div>
         </div>
       </div>
       <Input
