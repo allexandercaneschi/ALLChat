@@ -2,7 +2,6 @@ class Captain::BaseTaskService
   include Integrations::LlmInstrumentation
   include Captain::ToolInstrumentation
   include Llm::ExceptionTrackable
-  include Chip::CaptainEditorTasks
 
   # gpt-4o-mini supports 128,000 tokens
   # 1 token is approx 4 characters
@@ -42,8 +41,6 @@ class Captain::BaseTaskService
     # Community edition prerequisite checks
     # Enterprise module handles these with more specific error messages (cloud vs self-hosted)
     return { error: I18n.t('captain.disabled'), error_code: 403 } unless captain_tasks_enabled?
-    # ALLChat: the reply editor's AI menu is answered by Chip (n8n), not OpenAI.
-    return chip_editor_call(messages) if chip_editor_task?(feature: feature, schema: schema, tools: tools)
     return { error: I18n.t('captain.api_key_missing'), error_code: 401 } unless api_key_configured?
 
     model = resolved_model(model: model, feature: feature)
@@ -242,3 +239,5 @@ class Captain::BaseTaskService
   end
 end
 Captain::BaseTaskService.prepend_mod_with('Captain::BaseTaskService')
+# ALLChat: the reply editor's AI menu is answered by Chip (n8n), not OpenAI.
+Captain::BaseTaskService.prepend(Chip::CaptainEditorTasks)
