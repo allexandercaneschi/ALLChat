@@ -3,7 +3,7 @@
 # conversation and the follow-up requests made after any of them ("make it shorter").
 #
 # Captain::BaseTaskService builds the same prompts it would send to OpenAI and hands them here
-# instead (see #chip_editor_task?). The n8n flow "Chip - Editor" (POST <CHIP_N8N_URL>/editor) gets
+# instead (see Chip::CaptainEditorTasks). The n8n flow "Chip - Editor" (POST <CHIP_N8N_URL>/editor) gets
 # tarefa (the Captain operation, e.g. fix_spelling_grammar), instrucoes (the system prompt) and
 # mensagens ([{ papel: 'user' | 'assistant', texto: }], the last one is what to answer) and answers
 # { texto: }. Any failure comes back as { error: ... } in Portuguese, which the editor shows to the
