@@ -13,5 +13,6 @@ class BroadcastReplyListener < BaseListener
     return unless %w[aguardando encerrada].include?(conversation.custom_attributes['transmissao'])
 
     conversation.update!(custom_attributes: conversation.custom_attributes.merge('transmissao' => 'respondida').except('transmissao_resolver_em'))
+    Broadcasts::ReplyNotifier.new(conversation: conversation).perform
   end
 end

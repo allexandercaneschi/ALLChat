@@ -32,27 +32,26 @@ describe Messages::NewMessageNotificationService do
       create(:conversation_participant, conversation: conversation, user: assignee)
     end
 
-    context 'when message is created by a participant' do
-      let(:message) { create(:message, conversation: conversation, account: account, sender: participating_agent_1) }
+    # ALLChat: a message that goes out from the team (agent, Chip or broadcast) notifies no one
+    context 'when message is sent by an agent' do
+      let(:message) do
+        create(:message, conversation: conversation, account: account, message_type: :outgoing, sender: participating_agent_1)
+      end
 
-      before do
+      it 'creates no notifications' do
+        expect(NotificationBuilder).not_to receive(:new)
         described_class.new(message: message).perform
       end
+    end
 
-      it 'creates notifications for other participating users' do
-        expect(participating_agent_2.notifications.where(notification_type: 'participating_conversation_new_message', account: account,
-                                                         primary_actor: message.conversation, secondary_actor: message)).to exist
+    context 'when message is sent by an agent bot' do
+      let(:message) do
+        create(:message, conversation: conversation, account: account, message_type: :outgoing, sender: create(:agent_bot, account: account))
       end
 
-      it 'creates notifications for assignee' do
-        expect(assignee.notifications.where(notification_type: 'assigned_conversation_new_message', account: account,
-                                            primary_actor: message.conversation, secondary_actor: message)).to exist
-      end
-
-      it 'will not create notifications for the user who created the message' do
-        expect(participating_agent_1.notifications.where(notification_type: 'participating_conversation_new_message',
-                                                         account: account, primary_actor: message.conversation,
-                                                         secondary_actor: message)).not_to exist
+      it 'creates no notifications' do
+        expect(NotificationBuilder).not_to receive(:new)
+        described_class.new(message: message).perform
       end
     end
 
@@ -96,7 +95,7 @@ describe Messages::NewMessageNotificationService do
     end
 
     context 'when message is created by assignee' do
-      let(:message) { create(:message, conversation: conversation, account: account, sender: assignee) }
+      let(:message) { create(:message, conversation: conversation, account: account, message_type: :outgoing, sender: assignee) }
 
       before do
         described_class.new(message: message).perform
