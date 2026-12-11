@@ -121,7 +121,7 @@ const emit = defineEmits([
   'executeCopilotAction',
 ]);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { captainTasksEnabled } = useCaptain();
 
 const TYPING_INDICATOR_IDLE_TIME = 4000;
@@ -819,7 +819,12 @@ function createEditorView() {
   editorView = new EditorView(editor.value, {
     state: state,
     editable: () => !props.disabled,
-    attributes: { class: 'resizable-editor-body' },
+    // ALLChat: let the browser underline spelling mistakes in the agent's language (pt_BR -> pt-BR).
+    attributes: {
+      class: 'resizable-editor-body',
+      spellcheck: 'true',
+      lang: (locale.value || 'pt_BR').replace('_', '-'),
+    },
     nodeViews: {
       image: imageResizeView,
     },

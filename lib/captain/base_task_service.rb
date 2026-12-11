@@ -239,3 +239,5 @@ class Captain::BaseTaskService
   end
 end
 Captain::BaseTaskService.prepend_mod_with('Captain::BaseTaskService')
+# ALLChat: the reply editor's AI menu is answered by Chip (n8n), not OpenAI.
+Captain::BaseTaskService.prepend(Chip::CaptainEditorTasks)
