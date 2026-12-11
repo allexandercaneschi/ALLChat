@@ -203,8 +203,10 @@ class AutoReply::Guard
     return unless self.class.state_of(conversation) == ANALYZING
 
     attributes = conversation.custom_attributes.merge(ATTRIBUTE => RELEASED).except('encerramento_tipo', 'transmissao_resolver_em')
-    attributes['transmissao'] = 'respondida' if %w[aguardando encerrada].include?(attributes['transmissao'])
+    answered_broadcast = %w[aguardando encerrada].include?(attributes['transmissao'])
+    attributes['transmissao'] = 'respondida' if answered_broadcast
     conversation.update!(status: inbox.active_bot? ? :pending : :open, custom_attributes: attributes)
+    Broadcasts::ReplyNotifier.new(conversation: conversation).perform if answered_broadcast
   end
 
   # The contact is now really writing to a conversation that was held before

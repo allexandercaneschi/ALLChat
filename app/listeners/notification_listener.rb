@@ -16,6 +16,7 @@ class NotificationListener < BaseListener
   def conversation_created(event)
     conversation, account = extract_conversation_and_account(event)
     return if conversation.pending?
+    return unless started_by_contact?(conversation)
 
     conversation.inbox.members.each do |agent|
       NotificationBuilder.new(
@@ -52,5 +53,17 @@ class NotificationListener < BaseListener
 
     Messages::MentionService.new(message: message).perform
     Messages::NewMessageNotificationService.new(message: message).perform
+  end
+
+  private
+
+  # ALLChat: a conversation the team opens (new conversation by an agent, a Chip broadcast or
+  # a campaign) goes out from the inside and does not notify; the contact's answer does.
+  def started_by_contact?(conversation)
+    return false if conversation.campaign_id.present?
+    return false if conversation.custom_attributes&.dig('transmissao').present?
+
+    first_message = conversation.messages.where(message_type: %i[incoming outgoing]).order(:id).first
+    first_message.nil? || first_message.incoming?
   end
 end

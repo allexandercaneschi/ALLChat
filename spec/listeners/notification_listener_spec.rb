@@ -44,6 +44,54 @@ describe NotificationListener do
     end
   end
 
+  # ALLChat: only a conversation the contact started notifies the inbox
+  describe 'conversation_created - origin of the conversation' do
+    let(:event_name) { :'conversation.created' }
+    let(:new_conversation) { create(:conversation, account: account, inbox: inbox) }
+
+    before do
+      create(:inbox_member, user: first_agent, inbox: inbox)
+      setting = first_agent.notification_settings.find_by(account_id: account.id)
+      setting.selected_push_flags = [:push_conversation_creation]
+      setting.save!
+    end
+
+    def dispatch_created
+      listener.conversation_created(Events::Base.new(event_name, Time.zone.now, conversation: new_conversation.reload))
+    end
+
+    it 'notifies when the first message comes from the contact' do
+      create(:message, conversation: new_conversation, account: account, inbox: inbox, message_type: :incoming)
+
+      dispatch_created
+      expect(first_agent.notifications.where(notification_type: 'conversation_creation')).to exist
+    end
+
+    it 'does not notify a conversation an agent opened' do
+      create(:message, conversation: new_conversation, account: account, inbox: inbox, message_type: :outgoing, sender: user)
+
+      dispatch_created
+      expect(first_agent.notifications.count).to eq(0)
+    end
+
+    it 'does not notify a broadcast conversation' do
+      new_conversation.update!(custom_attributes: { 'transmissao' => 'aguardando' })
+
+      dispatch_created
+      expect(first_agent.notifications.count).to eq(0)
+    end
+
+    it 'notifies the inbox when the contact answers the broadcast' do
+      new_conversation.update!(custom_attributes: { 'transmissao' => 'aguardando' })
+      message = create(:message, conversation: new_conversation, account: account, inbox: inbox, message_type: :incoming)
+
+      BroadcastReplyListener.instance.message_created(Events::Base.new(:'message.created', Time.zone.now, message: message))
+
+      expect(new_conversation.reload.custom_attributes['transmissao']).to eq('respondida')
+      expect(first_agent.notifications.where(notification_type: 'conversation_creation', primary_actor: new_conversation)).to exist
+    end
+  end
+
   describe 'message_created' do
     let(:event_name) { :'message.created' }
 

@@ -1,8 +1,11 @@
 class Messages::NewMessageNotificationService
   pattr_initialize [:message!]
 
+  # ALLChat: only a message coming in from the contact notifies. One sent by an agent,
+  # by Chip or by a broadcast goes out from the team and needs no alert.
   def perform
     return unless message.notifiable?
+    return unless message.incoming?
 
     notify_conversation_assignee
     notify_participating_users
