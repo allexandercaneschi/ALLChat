@@ -3,6 +3,7 @@ import { computed, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useElementSize, useWindowSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useCaptain } from 'dashboard/composables/useCaptain';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import Button from 'dashboard/components-next/button/Button.vue';
 import DropdownBody from 'next/dropdown-menu/base/DropdownBody.vue';
@@ -35,6 +36,7 @@ const emit = defineEmits(['executeCopilotAction']);
 const { t } = useI18n();
 
 const replyMode = useMapGetter('draftMessages/getReplyEditorMode');
+const { captainEnabled } = useCaptain();
 
 // Selection-based menu items (when text is selected)
 const menuItems = computed(() => {
@@ -136,11 +138,15 @@ const generalMenuItems = computed(() => {
     });
   }
 
-  items.push({
-    label: t('INTEGRATION_SETTINGS.OPEN_AI.REPLY_OPTIONS.ASK_COPILOT'),
-    key: 'ask_copilot',
-    icon: 'i-fluent-circle-sparkle-24-regular',
-  });
+  // ALLChat: the editor actions run on Chip with only captain_tasks on; the Copilot panel needs
+  // the full Captain, so only offer it when that is enabled too.
+  if (captainEnabled.value) {
+    items.push({
+      label: t('INTEGRATION_SETTINGS.OPEN_AI.REPLY_OPTIONS.ASK_COPILOT'),
+      key: 'ask_copilot',
+      icon: 'i-fluent-circle-sparkle-24-regular',
+    });
+  }
 
   return items;
 });

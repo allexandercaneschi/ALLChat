@@ -41,19 +41,35 @@ class Captain::BaseTaskService
     # Community edition prerequisite checks
     # Enterprise module handles these with more specific error messages (cloud vs self-hosted)
     return { error: I18n.t('captain.disabled'), error_code: 403 } unless captain_tasks_enabled?
-    return { error: I18n.t('captain.api_key_missing'), error_code: 401 } unless api_key_configured?
 
-    model = resolved_model(model: model, feature: feature)
-    instrumentation_params = build_instrumentation_params(model, messages, feature: feature)
-    instrumentation_method = tools.any? ? :instrument_tool_session : :instrument_llm_call
+    # ALLChat: the reply editor's AI menu is answered by Chip (n8n), not OpenAI. See Chip::EditorAssistant.
+    chip = chip_editor_task?(feature: feature, schema: schema, tools: tools)
+    return { error: I18n.t('captain.api_key_missing'), error_code: 401 } unless chip || api_key_configured?
 
-    response = send(instrumentation_method, instrumentation_params) do
-      execute_ruby_llm_request(model: model, messages: messages, schema: schema, tools: tools, feature: feature)
-    end
+    response = if chip
+                 Chip::EditorAssistant.new(task: event_name, messages: messages).perform
+               else
+                 openai_api_call(messages: messages, model: model, feature: feature, schema: schema, tools: tools)
+               end
 
     return response unless build_follow_up_context? && response[:message].present?
 
     response.merge(follow_up_context: build_follow_up_context(messages, response))
+  end
+
+  def openai_api_call(messages:, model:, feature:, schema:, tools:)
+    model = resolved_model(model: model, feature: feature)
+    instrumentation_params = build_instrumentation_params(model, messages, feature: feature)
+    instrumentation_method = tools.any? ? :instrument_tool_session : :instrument_llm_call
+
+    send(instrumentation_method, instrumentation_params) do
+      execute_ruby_llm_request(model: model, messages: messages, schema: schema, tools: tools, feature: feature)
+    end
+  end
+
+  # The editor menu only, as plain text: Chip cannot run Captain tools nor fill a JSON schema.
+  def chip_editor_task?(feature:, schema:, tools:)
+    feature == 'editor' && schema.nil? && tools.blank? && Chip::EditorAssistant.handles?(event_name)
   end
 
   def resolved_model(model:, feature:)
