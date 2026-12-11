@@ -163,6 +163,8 @@ const { width: windowWidth } = useWindowSize();
 
 // Smart submenu positioning based on available space
 const submenuPosition = computed(() => {
+  // ALLChat: inside the broadcast dialog the menu sits at the right edge, so open to the left.
+  if (props.rewriteOnly) return 'right-full';
   const el = menuRef.value?.$el;
   if (!el) return 'ltr:right-full rtl:left-full';
 

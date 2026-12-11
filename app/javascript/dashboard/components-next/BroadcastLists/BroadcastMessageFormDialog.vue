@@ -330,7 +330,10 @@ defineExpose({ open, close });
               @click="insertVariable(COMPANY_VARIABLE)"
             />
           </div>
-          <div v-if="captainTasksEnabled" class="flex items-center gap-2">
+          <div
+            v-if="captainTasksEnabled"
+            class="flex items-center gap-2 ms-auto"
+          >
             <Button
               v-if="contentBeforeChip !== null && !isChipWorking"
               :label="t('BROADCAST_MESSAGES.FORM.CHIP.UNDO')"
